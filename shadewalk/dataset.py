@@ -17,8 +17,16 @@ TARGET = "lst_c"
 
 
 def features_for(cfg: Config) -> list:
-    """Feature columns for this run. Configurable so ablations do not need code edits."""
-    return list((cfg.get("features") or {}).get("columns") or FEATURES)
+    """Feature columns for this run. Configurable so ablations do not need code edits.
+
+    `features.columns` is the base set; `features.groups` adds the extra groups defined in
+    shadewalk.feature_groups (which only ever *adds* columns to the same rows).
+    """
+    f = cfg.get("features") or {}
+    if not f.get("columns"):
+        return list(FEATURES)
+    from .feature_groups import columns_for
+    return columns_for(cfg)
 
 
 def is_daytime(hour: float, cfg: Config) -> bool:

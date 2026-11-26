@@ -63,6 +63,24 @@ python -m scripts.recommend --start "USC Village" --end "Grand Park Los Angeles"
 python -m pytest -q                  # end-to-end test on synthetic rasters, no API key needed
 ```
 
+### Extra feature groups (branch `feature/more-features`)
+
+Groups are toggled with `features.groups` in `config.yaml` (`base`, `airtemp`, `canopy_hr`,
+`landcover`, `buildings`, `solar`); every column is a function of lon/lat/overpass time plus
+static rasters or weather, never of LST. Columns are joined onto `training.csv`, so rows,
+target, split and seeds are unchanged.
+
+```bash
+python -m scripts.fetch_layers lariac      # LA County 2024 canopy + 2017 land cover -> 10 m (~1.5 h, resumable)
+python -m scripts.fetch_layers buildings   # LA County 2020 building outlines -> 10 m (~5 min)
+python -m scripts.fetch_layers openmeteo   # ERA5 hourly weather, cached in data/cache/openmeteo
+python -m scripts.add_features --build-rasters   # -> data/processed/training_features.csv, results/feature_stats.csv
+python -m scripts.feature_ablation         # -> results/feature_ablation.{csv,md}  (--reuse keeps finished rows)
+python -m scripts.train --groups base buildings --v2   # -> models/rf_v2.joblib, models/metrics_v2.json
+```
+
+Result: no group significantly improves strict-split ranking; see `results/feature_ablation.md`.
+
 ## Things to verify with the real files
 
 - **QC bits.** `keep_qc_values: [0, 1]` keeps bits 0–1 = best/nominal. Confirm against the ECOSTRESS L2 user guide.

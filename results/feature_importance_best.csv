@@ -1,0 +1,10 @@
+feature,perm_importance_mean,fold_std
+canopy_100m,0.2577,0.0099
+lat,0.1439,0.0242
+lon,0.1213,0.0225
+impervious_100m,0.0835,0.01
+hour,0.0667,0.0487
+elevation_m,0.0268,0.0161
+bld_cover_100m,0.009,0.002
+bld_count_100m,0.0035,0.0006
+bld_height_100m,0.0025,0.0012

@@ -23,6 +23,30 @@ features:
   # are kept out because leave-one-out ablation showed removing them costs nothing.
   columns: [lat, lon, canopy_100m, impervious_100m, elevation_m, hour]
 
+  # Feature groups for the ablation. "base" is the 6 columns above; each other group adds
+  # the columns listed in shadewalk/feature_groups.py:GROUP_COLUMNS. Every group is a
+  # function of (lon, lat, local datetime) plus static rasters or weather -- never of LST.
+  groups: [base]
+  drop: []                    # single columns to leave out of the chosen groups, e.g. [lat, lon]
+  urban_min_impervious: 20    # urban-only diagnostic in scripts.feature_ablation (NLCD impervious_100m, %)
+  augmented_csv: data/processed/training_features.csv   # training.csv + every group's columns
+  sources:
+    canopy_service: https://image.gis.lacounty.gov/image/rest/services/LARIAC7/TREE_CANOPY_2024/ImageServer
+    # LANDCOVER_2023 needs a county login token, so the open 2017 release is used
+    landcover_service: https://image.gis.lacounty.gov/image/rest/services/LARIAC5/LANDCOVER_2017/ImageServer
+    # The 2017 land cover skips the Angeles National Forest; the 2024 canopy covers the whole
+    # county. Canopy and buildings are therefore masked by the county boundary itself.
+    county_boundary_service: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/County_Boundary/FeatureServer/0
+    county_boundary: data/raw/boundary/la_county.geojson
+    lariac_tiles_dir: data/raw/lariac/tiles       # per-tile 10 m fractions (resume cache)
+    lariac_dir: data/processed/lariac             # one 10 m GeoTIFF per class, percent, 255 = no coverage
+    buildings_service: "https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/Countywide_Building_Outlines_(2020)/FeatureServer/0"
+    buildings_pages_dir: data/raw/buildings/pages
+    buildings_dir: data/processed/buildings
+    openmeteo_url: https://archive-api.open-meteo.com/v1/archive
+    openmeteo_cache: data/cache/openmeteo
+    openmeteo_grid_deg: 0.25
+
 reports:
   tables_dir: reports/tables
   figures_dir: reports/figures
