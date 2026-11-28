@@ -76,10 +76,15 @@ python -m scripts.fetch_layers buildings   # LA County 2020 building outlines ->
 python -m scripts.fetch_layers openmeteo   # ERA5 hourly weather, cached in data/cache/openmeteo
 python -m scripts.add_features --build-rasters   # -> data/processed/training_features.csv, results/feature_stats.csv
 python -m scripts.feature_ablation         # -> results/feature_ablation.{csv,md}  (--reuse keeps finished rows)
-python -m scripts.train --groups base buildings --v2   # -> models/rf_v2.joblib, models/metrics_v2.json
+python -m scripts.train --groups base buildings airtemp_x --v2   # -> models/rf_v2.joblib, models/metrics_v2.json
 ```
 
-Result: no group significantly improves strict-split ranking; see `results/feature_ablation.md`.
+Result (`results/feature_ablation.md`): raw weather and sun position leak scene identity and
+hurt the strict split; the new spatial groups alone are within noise. The `airtemp_x`
+interactions (canopy / impervious x air temperature and shortwave radiation) are the first
+real gain: base + buildings + airtemp_x raises strict R2 0.317 -> 0.334 and pairwise accuracy
++0.46 pp (paired 95 % CI +0.11 to +0.81 pp), with no rise in random-split R2. At routing
+time the weather inputs would come from Open-Meteo's forecast endpoint (not yet wired in).
 
 ## Things to verify with the real files
 

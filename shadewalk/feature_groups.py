@@ -38,6 +38,10 @@ GROUP_COLUMNS = {
     "landcover": ["frac_roads", "frac_buildings", "frac_other_paved", "frac_grass_shrub", "frac_bare"],
     "buildings": ["bld_cover_100m", "bld_height_100m", "bld_count_100m"],
     "solar": ["solar_elevation_deg", "solar_azimuth_deg"],
+    # Interactions of within-scene features with day-level weather. Raw weather is nearly
+    # constant inside a scene, so the forest used it as a day ID; a product varies pixel by
+    # pixel and can express "canopy cools more on hot / sunny days" instead.
+    "airtemp_x": ["canopy_x_airtemp", "impervious_x_airtemp", "canopy_x_shortwave", "impervious_x_shortwave"],
 }
 GROUPS = ("base", *GROUP_COLUMNS)
 LOCATION = ["lat", "lon"]
@@ -250,8 +254,20 @@ def buildings(df, cfg):
     return _sample_rasters(df, _window_paths(cfg, GROUP_COLUMNS["buildings"]))
 
 
+def airtemp_x(df, cfg):
+    """canopy / impervious (NLCD, 100 m) times overpass air temperature and shortwave
+    radiation. Uses the airtemp columns if already present, else computes them."""
+    w = df if {"air_temp_c", "shortwave_rad"} <= set(df.columns) else airtemp(df, cfg)
+    return pd.DataFrame({
+        "canopy_x_airtemp": df["canopy_100m"] * w["air_temp_c"],
+        "impervious_x_airtemp": df["impervious_100m"] * w["air_temp_c"],
+        "canopy_x_shortwave": df["canopy_100m"] * w["shortwave_rad"],
+        "impervious_x_shortwave": df["impervious_100m"] * w["shortwave_rad"],
+    }, index=df.index)
+
+
 BUILDERS = {"airtemp": airtemp, "canopy_hr": canopy_hr, "landcover": landcover,
-            "buildings": buildings, "solar": solar}
+            "buildings": buildings, "solar": solar, "airtemp_x": airtemp_x}
 
 
 def add_groups(df: pd.DataFrame, cfg: Config, groups=None) -> pd.DataFrame:

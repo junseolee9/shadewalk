@@ -30,13 +30,15 @@ from shadewalk.model import _scores, iter_folds, model_factories
 
 log = logging.getLogger(__name__)
 TARGET = "dlst_c"
-EXTRA = list(GROUP_COLUMNS)
+EXTRA = ["airtemp", "canopy_hr", "landcover", "buildings", "solar"]   # "all groups" = these five
+SINGLE = EXTRA + ["airtemp_x"]                                       # each tested alone on top of base
 
 
 def configurations():
     """(name, groups, columns dropped)."""
     out = [("base", ["base"], ())]
-    out += [(f"base + {g}", ["base", g], ()) for g in EXTRA]
+    out += [(f"base + {g}", ["base", g], ()) for g in SINGLE]
+    out += [("base + buildings + airtemp_x", ["base", "buildings", "airtemp_x"], ())]
     out += [("base + solar - hour", ["base", "solar"], ("hour",)),
             # the three groups that vary *within* a scene, without the scene-level weather/sun
             ("base + spatial groups", ["base", "canopy_hr", "landcover", "buildings"], ()),
@@ -215,7 +217,7 @@ def write_markdown(res: pd.DataFrame, imp: pd.DataFrame, best: str, stats_path, 
     L += ["", "## Which groups improved strict-split pairwise accuracy (RF, one group added to base)", "",
           "Exact deltas (pp = percentage points). A gain only counts as an improvement if it is at least "
           "0.2 pp, does not lower strict R², and the group is not leakage-flagged (next section).", ""]
-    for g in EXTRA:
+    for g in SINGLE:
         r = rf.loc[f"base + {g}"]
         d_pw, d_r2 = 100 * (r.pairwise_acc - b.pairwise_acc), r.strict_r2_mean - b.strict_r2_mean
         if flagged(r, b):
