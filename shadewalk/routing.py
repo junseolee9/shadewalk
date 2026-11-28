@@ -97,6 +97,7 @@ def _candidates_via(directions_fn, cfg, start, end, source_tag: str) -> list[Rou
         except RuntimeError:
             continue  # via point may land somewhere unroutable; skip it
 
+    routes = routes[:cfg.get("max_candidates")] if cfg.get("max_candidates") else routes
     for i, r in enumerate(routes, 1):
         r.name = f"R{i}"
     if not routes:

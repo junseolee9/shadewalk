@@ -37,9 +37,26 @@ EVAL_HOURS = (10, 13, 16)
 # much from any other -- which averages the interesting cases away.
 STRATA = (("low", 0.0, 6.0), ("mid", 6.0, 18.0), ("high", 18.0, 101.0))
 
+# A pair class is (label, pool for the first endpoint, pool for the second). The default
+# samples both endpoints from one stratum, so a trip stays inside a uniformly leafy or
+# uniformly paved neighbourhood. "cross" instead spans the canopy gradient: over the
+# within-stratum pairs, endpoint canopy *contrast* predicted the available cooling better
+# (r = 0.43) than the canopy *level* we stratified on (r = 0.27), but the cooling it
+# unlocked sat mostly outside the detour cap -- which is what the cross class measures
+# directly rather than by extrapolation.
+PAIR_CLASSES = {
+    "stratified": [(s, s, s) for s, _, _ in STRATA],
+    "uniform": [("all", "all", "all")],
+    "cross": [("cross", "low", "high")],
+}
 
-def _point_pool(lc, b, lo, hi, rng, want, stratified):
-    """Draw random built-up points until each stratum has `want` candidates on hand."""
+
+def _point_pool(lc, b, rng, want, bucketed):
+    """Draw random built-up points until each pool in `want` has that many candidates.
+
+    With `bucketed`, a point lands in the pool for its own canopy stratum; otherwise every
+    point lands in the single "all" pool.
+    """
     pool = {k: [] for k in want}
     tries = 0
     while any(len(pool[k]) < want[k] for k in want) and tries < 2000:
@@ -50,45 +67,64 @@ def _point_pool(lc, b, lo, hi, rng, want, stratified):
         imp, can = f["impervious_pct"], f.get("canopy_100m", f["canopy_pct"])
         ok = np.nonzero(np.isfinite(imp) & (imp > 10) & np.isfinite(can))[0]
         for i in ok:
-            name = ("all" if not stratified else
+            name = ("all" if not bucketed else
                     next((s for s, lo2, hi2 in STRATA if lo2 <= can[i] < hi2), None))
-            if name is not None and len(pool[name]) < want[name]:
+            if name in pool and len(pool[name]) < want[name]:
                 pool[name].append((float(lon[i]), float(lat[i]), float(can[i])))
     return pool
 
 
+def _pair_row(pair_id, label, p1, p2, d):
+    """One pair-list row. Both endpoint canopies are kept, not just their mean: for a
+    cross pair the mean is actively misleading (low 1.6 + high 24.6 reads as "mid")."""
+    (x1, y1, c1), (x2, y2, c2) = p1, p2
+    return {"pair": pair_id, "stratum": label,
+            "start_lon": x1, "start_lat": y1, "end_lon": x2, "end_lat": y2,
+            "straight_km": round(d, 3), "mean_canopy_100m": round((c1 + c2) / 2, 2),
+            "start_canopy_100m": round(c1, 2), "end_canopy_100m": round(c2, 2),
+            "canopy_contrast_pp": round(abs(c1 - c2), 2)}
+
+
 def fill_strata_live(cfg, router, cache, target_n, seed, min_km, max_km, sleep_s,
-                     stratified=True):
-    """Fetch pairs stratum by stratum, never moving on until `target_n` of them have a
+                     mode="stratified"):
+    """Fetch pairs class by class, never moving on until `target_n` of them have a
     live, cached route. A pair that turns out unroutable (bad coordinates, no footpath
     in that spot) is simply discarded and replaced with a fresh random draw from the
-    same stratum -- so every run ends with exactly `target_n` per stratum rather than
+    same class -- so every run ends with exactly `target_n` per class rather than
     "however many happened to survive".
     """
     rng = np.random.default_rng(seed)
     b = cfg.bbox
     lc = LandCover.from_config(cfg)
-    names = [s[0] for s in STRATA] if stratified else ["all"]
-    pool = _point_pool(lc, b, 0, 0, rng, {n: 40 * target_n for n in names}, stratified)
+    classes = PAIR_CLASSES[mode]
+    want = {p: 40 * target_n for _, a, bn in classes for p in (a, bn)}
+    pool = _point_pool(lc, b, rng, want, bucketed=mode != "uniform")
     lc.close()
 
     rows, pair_id = [], 0
-    for name in names:
-        pts = pool[name]
-        log.info("stratum %-5s: pool of %d candidate points, filling to %d routable pairs",
-                 name, len(pts), target_n)
+    for name, pool_a, pool_b in classes:
+        pts_a, pts_b = pool[pool_a], pool[pool_b]
+        same = pool_a == pool_b
+        log.info("class %-6s: pools of %d/%d candidate points, filling to %d routable pairs",
+                 name, len(pts_a), len(pts_b), target_n)
         success, attempts, tried = 0, 0, set()
         max_attempts = max(2000, 300 * target_n)
         while success < target_n and attempts < max_attempts:
             attempts += 1
-            if len(pts) < 2:
+            if len(pts_a) < 2 or len(pts_b) < 2:
                 break
-            i, j = rng.integers(0, len(pts), 2)
-            if i == j or (i, j) in tried or (j, i) in tried:
+            i, j = rng.integers(0, len(pts_a)), rng.integers(0, len(pts_b))
+            if same and i == j:
+                continue
+            if (i, j) in tried or (same and (j, i) in tried):
                 continue
             tried.add((i, j))
-            (x1, y1, c1), (x2, y2, c2) = pts[i], pts[j]
-            d = float(haversine(x1, y1, x2, y2)) / 1000.0
+            p1, p2 = pts_a[i], pts_b[j]
+            # Direction is immaterial on an undirected pedestrian graph, so a cross class
+            # randomises which endpoint is the origin rather than spending calls on both.
+            if not same and rng.random() < 0.5:
+                p1, p2 = p2, p1
+            d = float(haversine(p1[0], p1[1], p2[0], p2[1])) / 1000.0
             if not (min_km <= d <= max_km):
                 continue
             # The cache key must be unique per *attempt*, not per success: reusing a
@@ -96,16 +132,14 @@ def fill_strata_live(cfg, router, cache, target_n, seed, min_km, max_km, sleep_s
             # would wrongly short-circuit the next, entirely different, coordinate pair
             # that happens to land in the same unincremented slot (confirmed: this was
             # silently capping the real hit rate to a few percent).
-            row = pd.Series({"pair": pair_id, "stratum": name,
-                             "start_lon": x1, "start_lat": y1, "end_lon": x2, "end_lat": y2,
-                             "straight_km": round(d, 3), "mean_canopy_100m": round((c1 + c2) / 2, 2)})
+            row = pd.Series(_pair_row(pair_id, name, p1, p2, d))
             pair_id += 1
             try:
                 routes = cached_candidates(router, row, cache, sleep_s)
             except QuotaExceeded as e:
                 # Preserve whatever was already filled rather than losing it to an
                 # unwound exception; the caller just gets a short result and logs it.
-                log.warning("\nQuota exhausted mid-fill (stratum %s, %d/%d so far): %s",
+                log.warning("\nQuota exhausted mid-fill (class %s, %d/%d so far): %s",
                            name, success, target_n, e)
                 return pd.DataFrame(rows), True
             if not routes or len(routes) < 2:
@@ -113,78 +147,79 @@ def fill_strata_live(cfg, router, cache, target_n, seed, min_km, max_km, sleep_s
             rows.append(row.to_dict())
             success += 1
         if success < target_n:
-            log.warning("  stratum %s: only %d/%d routable pairs found in %d attempts",
+            log.warning("  class %s: only %d/%d routable pairs found in %d attempts",
                        name, success, target_n, attempts)
         else:
-            log.info("  stratum %s: filled (%d attempts, %.0f%% hit rate)",
+            log.info("  class %s: filled (%d attempts, %.0f%% hit rate)",
                      name, attempts, 100 * success / attempts)
     return pd.DataFrame(rows), False
 
 
-def make_pairs(cfg, n, seed, min_km=0.8, max_km=3.0, stratified=True):
+def pairs_path(cfg, provider, mode):
+    """Where a pair list lives. The provider is part of the name because the two routers
+    disagree about which coordinates are routable, and the mode because a stratified and a
+    cross pair list are different experiments that must not overwrite each other."""
+    return cfg.path("data", "dataset_csv").parent / f"route_pairs_{provider}_{mode}.csv"
+
+
+def make_pairs(cfg, n, seed, provider, min_km=0.8, max_km=3.0, mode="stratified"):
     """Origin/destination pairs inside the LA box, saved once and reused.
 
     Points are rejected unless they sit on built-up land (impervious > 10 %), which keeps
-    them off the ocean and out of the mountains where no pedestrian network exists. With
-    `stratified`, pairs are allocated evenly across neighbourhood-canopy strata so that
-    leafy areas -- where a cooler alternative can plausibly exist -- are represented rather
-    than drowned out.
+    them off the ocean and out of the mountains where no pedestrian network exists. Pairs
+    are then allocated evenly across the classes in `PAIR_CLASSES[mode]`, so that leafy
+    areas -- where a cooler alternative can plausibly exist -- are represented rather than
+    drowned out by the basin's paved interior.
+
+    Unlike `fill_strata_live` this makes no API call, so it cannot guarantee that a pair is
+    routable; it exists for `--offline` re-scoring of pairs already in the cache.
     """
-    path = cfg.path("data", "dataset_csv").parent / (
-        "route_pairs_stratified.csv" if stratified else "route_pairs.csv")
+    path = pairs_path(cfg, provider, mode)
     if path.exists():
         return pd.read_csv(path)
 
     rng = np.random.default_rng(seed)
     b = cfg.bbox
     lc = LandCover.from_config(cfg)
-    want = {s[0]: n // len(STRATA) for s in STRATA} if stratified else {"all": n}
+    classes = PAIR_CLASSES[mode]
+    quota = max(1, n // len(classes))
 
-    # Collect a pool of valid points per stratum first, then pair points *within* a
-    # stratum. Pairing random points and hoping both land in the same stratum finds
-    # almost no high-canopy pairs, because high-canopy built-up land is rare.
-    pool = {k: [] for k in want}
-    rows, tries = [], 0
+    # Collect a pool per stratum first, then pair *within* a class. Drawing random points
+    # and hoping both land in the same stratum finds almost no high-canopy pairs, because
+    # high-canopy built-up land is rare; drawing each endpoint from its own named pool
+    # avoids that scarcity for the cross class too.
+    want = {p: 8 * quota for _, a, bn in classes for p in (a, bn)}
+    rows = []
     try:
-        while any(len(pool[k]) < 8 * want[k] for k in want) and tries < 600:
-            tries += 1
-            lon = rng.uniform(b.min_lon, b.max_lon, 4096)
-            lat = rng.uniform(b.min_lat, b.max_lat, 4096)
-            f = lc.features(lon, lat)
-            imp, can = f["impervious_pct"], f.get("canopy_100m", f["canopy_pct"])
-            ok = np.nonzero(np.isfinite(imp) & (imp > 10) & np.isfinite(can))[0]
-            for i in ok:
-                name = ("all" if not stratified else
-                        next((s for s, lo, hi in STRATA if lo <= can[i] < hi), None))
-                if name is not None and len(pool[name]) < 8 * want[name]:
-                    pool[name].append((float(lon[i]), float(lat[i]), float(can[i])))
-        for name, quota in want.items():
-            pts = pool[name]
-            log.info("  stratum %-5s pool=%d, need %d pairs", name, len(pts), quota)
+        pool = _point_pool(lc, b, rng, want, bucketed=mode != "uniform")
+        for name, pool_a, pool_b in classes:
+            pts_a, pts_b = pool[pool_a], pool[pool_b]
+            same = pool_a == pool_b
+            log.info("  class %-6s pools=%d/%d, need %d pairs",
+                     name, len(pts_a), len(pts_b), quota)
             made, attempts = 0, 0
-            while made < quota and attempts < 60000 and len(pts) > 1:
+            while made < quota and attempts < 60000 and len(pts_a) > 1 and len(pts_b) > 1:
                 attempts += 1
-                i, j = rng.integers(0, len(pts), 2)
-                if i == j:
+                i, j = rng.integers(0, len(pts_a)), rng.integers(0, len(pts_b))
+                if same and i == j:
                     continue
-                (x1, y1, c1), (x2, y2, c2) = pts[i], pts[j]
-                d = float(haversine(x1, y1, x2, y2)) / 1000.0
+                p1, p2 = pts_a[i], pts_b[j]
+                if not same and rng.random() < 0.5:
+                    p1, p2 = p2, p1
+                d = float(haversine(p1[0], p1[1], p2[0], p2[1])) / 1000.0
                 if not (min_km <= d <= max_km):
                     continue
-                rows.append({"pair": len(rows), "stratum": name,
-                             "start_lon": x1, "start_lat": y1, "end_lon": x2, "end_lat": y2,
-                             "straight_km": round(d, 3),
-                             "mean_canopy_100m": round((c1 + c2) / 2, 2)})
+                rows.append(_pair_row(len(rows), name, p1, p2, d))
                 made += 1
             if made < quota:
-                log.warning("  stratum %s: only %d/%d pairs found", name, made, quota)
+                log.warning("  class %s: only %d/%d pairs found", name, made, quota)
     finally:
         lc.close()
     out = pd.DataFrame(rows)
     out.to_csv(path, index=False)
     log.info("Wrote %d pairs -> %s", len(out), path)
-    if stratified and len(out):
-        log.info("  strata: %s", out["stratum"].value_counts().to_dict())
+    if len(out):
+        log.info("  classes: %s", out["stratum"].value_counts().to_dict())
     return out
 
 
@@ -208,8 +243,10 @@ def cached_candidates(router, pair, cache_dir, sleep_s, offline=False):
         d = json.loads(f.read_text())
         if d.get("error"):
             return None
+        cap = router.cfg.get("max_candidates")
+        routes = d["routes"][:cap] if cap else d["routes"]
         return [Route(r["name"], [tuple(c) for c in r["coords"]], r["distance_m"], r["source"])
-                for r in d["routes"]]
+                for r in routes]
     if offline:
         return None
     try:
@@ -239,10 +276,15 @@ def main():
                     help="score only pairs already in the cache; make no API calls")
     ap.add_argument("--uniform", action="store_true",
                     help="uniform sampling over built-up land instead of canopy-stratified")
+    ap.add_argument("--cross", action="store_true",
+                    help="pair a low-canopy endpoint with a high-canopy one, so the trip "
+                         "crosses the canopy gradient instead of staying inside one stratum")
     ap.add_argument("--provider", choices=["ors", "freeroute"], default="ors",
                     help="directions provider -- each has its own daily quota and its own "
                          "route cache, so switching providers never reuses the wrong routes")
     args = ap.parse_args()
+    if args.uniform and args.cross:
+        ap.error("--uniform and --cross are different sampling designs; pick one")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     cfg = load_config(args.config)
@@ -253,28 +295,31 @@ def main():
     for d in (tables, figures, cache):
         d.mkdir(parents=True, exist_ok=True)
 
-    cache = cache / args.provider / ("uniform" if args.uniform else "stratified")
+    mode = "uniform" if args.uniform else "cross" if args.cross else "stratified"
+    # The cache key is the pair index alone, so each sampling design needs its own
+    # directory: dropping cross pairs into .../stratified would replay the cached routes
+    # of entirely different coordinates under the same pair_%04d names.
+    cache = cache / args.provider / mode
     cache.mkdir(parents=True, exist_ok=True)
+    suffix = "" if mode == "stratified" else f"_{mode}"
     router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
-    log.info("Provider: %s | cache: %s", args.provider, cache)
+    log.info("Provider: %s | mode: %s | cache: %s", args.provider, mode, cache)
 
     if args.offline:
-        pairs = make_pairs(cfg, args.pairs, seed, stratified=not args.uniform)
+        pairs = make_pairs(cfg, args.pairs, seed, args.provider, mode=mode)
     else:
         # Guaranteed fill: never move to the next stratum, and never report a run short
         # of its target, because a few pairs landed somewhere unroutable. Each stratum
         # gets exactly `target_n` *routable* pairs, retrying fresh random draws until it
         # does. This replaces the old "draw N pairs once, keep whichever survive" design,
         # which could under-represent a stratum purely because of bad luck.
-        n_strata = len(STRATA) if not args.uniform else 1
-        target_n = max(1, args.pairs // n_strata)
+        target_n = max(1, args.pairs // len(PAIR_CLASSES[mode]))
         pairs, fill_quota_hit = fill_strata_live(
             cfg, router, cache, target_n, seed,
-            min_km=0.8, max_km=3.0, sleep_s=args.sleep, stratified=not args.uniform)
-        pairs_path = cfg.path("data", "dataset_csv").parent / (
-            f"route_pairs_{args.provider}_{'uniform' if args.uniform else 'stratified'}.csv")
-        pairs.to_csv(pairs_path, index=False)
-        log.info("Wrote %d guaranteed-routable pairs -> %s", len(pairs), pairs_path)
+            min_km=0.8, max_km=3.0, sleep_s=args.sleep, mode=mode)
+        pp = pairs_path(cfg, args.provider, mode)
+        pairs.to_csv(pp, index=False)
+        log.info("Wrote %d guaranteed-routable pairs -> %s", len(pairs), pp)
         if fill_quota_hit and pairs.empty:
             log.warning("Quota hit before any pair was filled; nothing to score. "
                        "Re-run the same command once the quota resets.")
@@ -285,7 +330,7 @@ def main():
 
     log.info("Scoring %d pairs at hours %s%s", len(pairs), EVAL_HOURS,
              " (offline: cached pairs only)" if args.offline else "")
-    rows, sens, failed, quota_hit = [], [], 0, None
+    rows, sens, ranked, failed, quota_hit = [], [], [], 0, None
     for _, p in pairs.iterrows():
         try:
             routes = cached_candidates(router, p, cache, args.sleep, args.offline)
@@ -304,20 +349,50 @@ def main():
             base = decide([s for s in map(_copy, stats)], sc["weights"],
                           sc["max_detour"], sc["min_cooling_c"])
             short, best = base.shortest, base.chosen
+            # Cooling still reachable *after* the detour cap: `base.ranked` carries the
+            # eligibility decide() just made, so this is the pre-cap column's in-cap twin.
+            eligible = [s for s in base.ranked if s.eligible]
             rows.append({
                 "pair": int(p["pair"]), "stratum": p.get("stratum", "all"),
                 "mean_canopy_100m": p.get("mean_canopy_100m", float("nan")),
+                "start_canopy_100m": p.get("start_canopy_100m", float("nan")),
+                "end_canopy_100m": p.get("end_canopy_100m", float("nan")),
+                "canopy_contrast_pp": p.get("canopy_contrast_pp", float("nan")),
                 "hour": hour, "n_candidates": len(routes),
+                "n_eligible": len(eligible),
                 "shortest_m": round(short.distance_m), "chosen_m": round(best.distance_m),
                 "detour_pct": round(100 * (best.distance_m / short.distance_m - 1), 2),
                 "mean_drop_c": round(short.mean_lst_c - best.mean_lst_c, 3),
                 "peak_drop_c": round(short.peak_lst_c - best.peak_lst_c, 3),
                 "shade_gain_pct": round(best.shade_pct - short.shade_pct, 3),
                 "changed": best.name != short.name,
-                # what the best *eligible* candidate offered, before the min-cooling rule
+                # What the coolest candidate offered, over the *whole* pool: `stats` was
+                # never passed through decide() (that ran on copies), so .eligible is still
+                # the default True here and the detour cap is NOT applied. Deliberate --
+                # this column is the upper bound before cap and min-cooling rule, and the
+                # paper reports it as such; do not "fix" it into an eligible-only maximum
+                # without re-running the evaluation and updating Table 4.
                 "best_available_drop_c": round(
                     short.mean_lst_c - min(s.mean_lst_c for s in stats if s.eligible), 3),
+                "best_eligible_drop_c": round(
+                    short.mean_lst_c - min(s.mean_lst_c for s in eligible), 3),
             })
+
+            # One row per candidate, so a rejected-but-cooler route is visible rather than
+            # collapsed into a single margin. `base.ranked` is score order, ineligible last.
+            for rank, s in enumerate(base.ranked, 1):
+                ranked.append({
+                    "pair": int(p["pair"]), "stratum": p.get("stratum", "all"), "hour": hour,
+                    "rank": rank, "route": s.name, "distance_m": round(s.distance_m),
+                    "detour_pct": round(100 * (s.distance_m / short.distance_m - 1), 2),
+                    "mean_lst_c": round(s.mean_lst_c, 3),
+                    "drop_vs_shortest_c": round(short.mean_lst_c - s.mean_lst_c, 3),
+                    "shade_pct": round(s.shade_pct, 2),
+                    "score": None if s.score is None else round(s.score, 4),
+                    "status": ("shortest" if s.name == short.name else
+                               "chosen" if s.name == best.name else
+                               "too long" if not s.eligible else "ok"),
+                })
 
             for detour in (1.1, 1.2, 1.3, 1.5):
                 for wname, w in WEIGHT_SETS.items():
@@ -332,12 +407,15 @@ def main():
             log.info("  %d pair-hours scored", len(rows))
     lc.close()
 
+    # Each sampling design keeps its own tables, so a cross run never overwrites the
+    # stratified evaluation the report is built on.
     ev = pd.DataFrame(rows)
-    ev.to_csv(tables / "route_eval.csv", index=False)
+    ev.to_csv(tables / f"route_eval{suffix}.csv", index=False)
     if ev.empty:
         log.warning("No pair-hours scored this run (quota likely blocked on the very first "
                    "pair). Nothing to summarise; re-run once the quota resets.")
         return
+    pd.DataFrame(ranked).to_csv(tables / f"route_ranked{suffix}.csv", index=False)
     sn = pd.DataFrame(sens)
     agg = dict(mean_cooling_c=("mean_drop_c", "mean"),
                mean_detour_pct=("detour_pct", "mean"),
@@ -345,11 +423,11 @@ def main():
     # headline sweep: weights x detour cap, at the configured cooling threshold
     summary = (sn[sn["min_cooling_c"] == sc["min_cooling_c"]]
                .groupby(["weights", "max_detour"]).agg(**agg).round(3).reset_index())
-    summary.to_csv(tables / "route_sensitivity.csv", index=False)
+    summary.to_csv(tables / f"route_sensitivity{suffix}.csv", index=False)
     # how much the minimum-cooling rule itself suppresses, at the default weights
     thr = (sn[sn["weights"] == DEFAULT_WEIGHTS]
            .groupby(["min_cooling_c", "max_detour"]).agg(**agg).round(3).reset_index())
-    thr.to_csv(tables / "route_threshold.csv", index=False)
+    thr.to_csv(tables / f"route_threshold{suffix}.csv", index=False)
 
     log.info("\n%d pairs unroutable / skipped", failed)
     if quota_hit is not None:
@@ -359,16 +437,17 @@ def main():
     print("\n--- by hour ---")
     print(ev.groupby("hour")[["mean_drop_c", "peak_drop_c", "shade_gain_pct",
                               "detour_pct", "changed"]].mean().round(3).to_string())
-    if ev["stratum"].nunique() > 1:
-        strat = (ev.groupby("stratum")
-                   .agg(n=("pair", "count"), canopy=("mean_canopy_100m", "mean"),
-                        available=("best_available_drop_c", "mean"),
-                        mean_drop_c=("mean_drop_c", "mean"),
-                        detour_pct=("detour_pct", "mean"), changed=("changed", "mean"))
-                   .round(3).reset_index())
-        strat.to_csv(tables / "route_by_stratum.csv", index=False)
-        print("\n--- by canopy stratum ---")
-        print(strat.to_string(index=False))
+    strat = (ev.groupby("stratum")
+               .agg(n=("pair", "count"), canopy=("mean_canopy_100m", "mean"),
+                    contrast=("canopy_contrast_pp", "mean"),
+                    available=("best_available_drop_c", "mean"),
+                    eligible_available=("best_eligible_drop_c", "mean"),
+                    mean_drop_c=("mean_drop_c", "mean"),
+                    detour_pct=("detour_pct", "mean"), changed=("changed", "mean"))
+               .round(3).reset_index())
+    strat.to_csv(tables / f"route_by_stratum{suffix}.csv", index=False)
+    print("\n--- by canopy stratum ---")
+    print(strat.to_string(index=False))
     print("\n--- sensitivity (weights x detour cap) ---")
     print(summary.to_string(index=False))
     print("\n--- effect of the minimum-cooling rule (default weights) ---")
@@ -387,8 +466,8 @@ def main():
     ax.grid(alpha=0.3)
     ax.legend(title="weights", fontsize=8)
     fig.tight_layout()
-    fig.savefig(figures / "tradeoff.png", dpi=160)
-    print(f"\nTables -> {tables}\nFigure -> {figures / 'tradeoff.png'}")
+    fig.savefig(figures / f"tradeoff{suffix}.png", dpi=160)
+    print(f"\nTables -> {tables}\nFigure -> {figures / f'tradeoff{suffix}.png'}")
 
 
 MIN_COOLING = (0.0, 0.25, 0.5, 1.0)   # the "only detour if it buys something" threshold

@@ -1,0 +1,15 @@
+target,feature_set,n_features,r2,r2_std,rmse_c
+dlst,base (6),6,0.348,0.013,3.624
+dlst,base + doy,8,0.2548,0.1022,3.868
+dlst,base + air_t,7,0.3212,0.0321,3.697
+dlst,base + air_tmax,7,0.3501,0.0361,3.615
+dlst,base + doy + air_t + air_tmax,10,0.3113,0.0605,3.719
+dlst,no hour (5 static),5,0.3332,0.0483,3.66
+dlst,static + air_t (no hour),6,0.2587,0.0502,3.86
+lst,base (6),6,-0.0857,0.2503,8.408
+lst,base + doy,8,0.172,0.21,7.337
+lst,base + air_t,7,0.1156,0.2136,7.612
+lst,base + air_tmax,7,0.2307,0.2569,6.994
+lst,base + doy + air_t + air_tmax,10,0.0793,0.2758,7.631
+lst,no hour (5 static),5,0.0118,0.0445,8.328
+lst,static + air_t (no hour),6,0.0012,0.4462,7.795

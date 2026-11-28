@@ -105,6 +105,7 @@ routing:
   weight_factor: 1.4
   share_factor: 0.6
   via_offsets: [0.2, -0.2, 0.35, -0.35]  # extra candidates through side points (fraction of trip length); [] to disable
+  max_candidates: 5          # cap on candidates per pair after dedup; fewer is kept as-is, never padded
   sample_spacing_m: 50
   timeout_s: 20
 

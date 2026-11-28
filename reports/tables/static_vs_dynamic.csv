@@ -1,0 +1,12 @@
+column,sd_overall,mean_sd_within_site,mean_sd_within_scene
+lat,0.13,0.003,0.078
+lon,0.296,0.003,0.164
+canopy_100m,11.862,4.98,11.657
+impervious_100m,26.032,6.678,19.32
+elevation_m,691.367,42.211,478.997
+hour,3.205,3.218,0.0
+air_t,4.387,4.306,0.0
+air_tmax,4.243,4.106,0.0
+doy_sin,0.44,0.426,0.0
+lst_c (label),8.835,8.59,4.248
+dlst_c (label),4.41,3.32,4.248

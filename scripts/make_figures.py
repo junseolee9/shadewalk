@@ -334,8 +334,10 @@ def fig_route_examples(cfg, out):
         if hit is None:
             continue
         blob = _json.loads(hit.read_text())
+        cap = cfg["routing"].get("max_candidates")
+        route_dicts = blob["routes"][:cap] if cap else blob["routes"]
         routes = [Route(r["name"], [tuple(c) for c in r["coords"]], r["distance_m"], r["source"])
-                  for r in blob["routes"]]
+                  for r in route_dicts]
         stats = [rec._stats(r, row["hour"], True) for r in routes]  # figure only; shade not needed
         dec = decide(stats, sc["weights"], sc["max_detour"], sc["min_cooling_c"])
         for r in routes:
@@ -357,9 +359,306 @@ def fig_route_examples(cfg, out):
     save(fig, out, "route_examples.png")
 
 
+def fig_pipeline(out):
+    """The pipeline as a diagram: what enters the model, and what the router does with it."""
+    boxes = [
+        (0.03, 0.72, "ECOSTRESS L2T LSTE\n70 m, 131 granules\nLST, QC, cloud, water, err", C[0]),
+        (0.03, 0.40, "NLCD 30 m\ncanopy, impervious", C[2]),
+        (0.03, 0.10, "ECOSTRESS height\n$\\rightarrow$ elevation, coast distance", C[4]),
+        (0.28, 0.52, "Masking + cleaning\nQC, cloud, water, $\\leq$2 K,\n30 % valid scene, 4$\\times$MAD",
+         "#8a8a8a"),
+        (0.28, 0.16, "100 m neighbourhood\nmeans (7$\\times$7 window)", "#8a8a8a"),
+        (0.50, 0.34, "Fused table\n243,468 rows\n62 scenes, 18 dates\n6 features", C[3]),
+        (0.71, 0.60, "Target choice\nLST vs $\\Delta$LST\n(75 % of variance\nis between scenes)", C[1]),
+        (0.71, 0.26, "Random forest\nstrict spatial+temporal CV\n$R^2$ 0.348, 12 MB", C[1]),
+        (0.90, 0.42, "Route scoring\n50 m samples,\n$\\tau$=1.3 cap,\n1 °C threshold", C[6]),
+    ]
+    arrows = [(0, 3), (1, 4), (2, 4), (3, 5), (4, 5), (5, 6), (6, 7), (7, 8)]
+    fig, ax = plt.subplots(figsize=(10.5, 3.6))
+    w, h, placed = 0.185, 0.26, []
+    for x, y, text, colour in boxes:
+        ax.add_patch(plt.Rectangle((x, y), w, h, facecolor=colour, alpha=0.14,
+                                   edgecolor=colour, linewidth=1.4, zorder=2))
+        ax.text(x + w / 2, y + h / 2, text, ha="center", va="center", fontsize=7.4, zorder=3)
+        placed.append((x, y))
+    for a, b in arrows:
+        x1, y1 = placed[a][0] + w, placed[a][1] + h / 2
+        x2, y2 = placed[b][0], placed[b][1] + h / 2
+        ax.annotate("", (x2, y2), (x1, y1), zorder=1,
+                    arrowprops=dict(arrowstyle="-|>", color="#555555", lw=1.1,
+                                    connectionstyle="arc3,rad=0.06"))
+    ax.set_xlim(0, 1.12)
+    ax.set_ylim(0.03, 1.02)
+    ax.axis("off")
+    ax.grid(False)
+    save(fig, out, "pipeline.png")
+
+
+def _pareto_mask(cost):
+    """Boolean mask of Pareto-optimal rows; every column is to be minimised."""
+    keep = np.ones(len(cost), dtype=bool)
+    for i in range(len(cost)):
+        if not keep[i]:
+            continue
+        dominated = np.all(cost <= cost[i], axis=1) & np.any(cost < cost[i], axis=1)
+        if dominated.any():
+            keep[i] = False
+    return keep
+
+
+def fig_multiobjective(tables, out):
+    """Routing as a multi-objective problem: the tradeoff surface, not one weighted score."""
+    parts = [p for p in ("route_ranked.csv", "route_ranked_cross.csv") if (tables / p).exists()]
+    if not parts:
+        log.info("  (skipped multiobjective: no route_ranked*.csv)")
+        return
+    r = pd.concat([pd.read_csv(tables / p).assign(source=p) for p in parts], ignore_index=True)
+    r = r.dropna(subset=["mean_lst_c", "distance_m"])
+    shortest = (r.sort_values("distance_m").groupby(["source", "pair", "hour"]).head(1)
+                 .set_index(["source", "pair", "hour"])["mean_lst_c"])
+    key = list(zip(r["source"], r["pair"], r["hour"]))
+    r["drop_c"] = shortest.reindex(key).to_numpy() - r["mean_lst_c"].to_numpy()
+    r["detour_pct"] = r.groupby(["source", "pair", "hour"])["distance_m"].transform(
+        lambda d: 100 * (d / d.min() - 1))
+    # Pareto front over (hotter is worse, longer is worse, less canopy is worse)
+    front = np.zeros(len(r), dtype=bool)
+    for _, g in r.groupby(["source", "pair", "hour"]):
+        cost = np.column_stack([g["mean_lst_c"], g["distance_m"], -g["shade_pct"]])
+        front[r.index.get_indexer(g.index)] = _pareto_mask(cost)
+    r["pareto"] = front
+
+    fig, ax = plt.subplots(1, 3, figsize=(13, 3.9))
+    # (a) the tradeoff surface, with what the filters remove
+    styles = {"shortest": ("o", C[7], "shortest (baseline)"), "chosen": ("*", C[2], "recommended"),
+              "ok": ("o", C[0], "eligible candidate"), "too long": ("x", "#9a9a9a", "cut by $\\tau$=1.3")}
+    for st, (m, col, lab) in styles.items():
+        s = r[r["status"] == st]
+        if s.empty:
+            continue
+        ax[0].scatter(s["detour_pct"], s["drop_c"], marker=m, s=70 if st == "chosen" else 18,
+                      c=col, alpha=0.75, label=lab, zorder=3 if st == "chosen" else 2)
+    p = r[r["pareto"]]
+    ax[0].scatter(p["detour_pct"], p["drop_c"], s=120, facecolors="none",
+                  edgecolors=C[1], linewidths=0.8, label="Pareto-optimal", zorder=1)
+    ax[0].axhline(1.0, color=C[1], ls="--", lw=1, label="1 °C threshold")
+    ax[0].axvline(30, color="#9a9a9a", ls=":", lw=1)
+    xmax = 150
+    off = int((r["detour_pct"] > xmax).sum())
+    ax[0].set_xlim(-4, xmax)
+    if off:
+        ax[0].annotate(f"{off} candidates beyond {xmax}%\n(max {r['detour_pct'].max():.0f}%)",
+                       (0.97, 0.04), xycoords="axes fraction", ha="right", fontsize=6.4,
+                       color="#666666")
+    ax[0].set_xlabel("detour over shortest route (%)")
+    ax[0].set_ylabel("predicted cooling vs shortest (°C)")
+    ax[0].set_title("(a) tradeoff surface, all candidates")
+    ax[0].legend(fontsize=6.4, loc="upper left")
+
+    # (b) parallel coordinates over the three criteria, normalised per candidate set
+    crit = ["mean_lst_c", "distance_m", "shade_pct"]
+    labels = ["predicted\ntemperature", "distance", "canopy\n(higher better)"]
+    trips = list(r.groupby(["source", "pair", "hour"]))
+    rng_ = np.random.default_rng(0)
+    sample = [trips[i] for i in rng_.choice(len(trips), min(70, len(trips)), replace=False)]
+    for _, g in sample:
+        v = g[crit].to_numpy(dtype=float)
+        rng = v.max(0) - v.min(0)
+        n = np.where(rng > 1e-9, (v - v.min(0)) / np.where(rng > 1e-9, rng, 1), 0.5)
+        n[:, 2] = 1 - n[:, 2]                       # plot every axis as "lower is better"
+        for row, st in zip(n, g["status"]):
+            col = {"chosen": C[2], "shortest": C[7], "too long": "#c9c9c9"}.get(st, C[0])
+            ax[1].plot([0, 1, 2], row, color=col, alpha=0.5 if st in ("ok",) else 0.85,
+                       lw=1.6 if st == "chosen" else 0.7, zorder=3 if st == "chosen" else 2)
+    ax[1].set_xticks([0, 1, 2])
+    ax[1].set_xticklabels(labels, fontsize=7.5)
+    ax[1].set_ylabel("normalised within candidate set\n(0 = best)")
+    ax[1].set_title(f"(b) parallel coordinates, {len(sample)} sampled trips")
+    ax[1].grid(axis="x", alpha=0.4)
+
+    # (c) one trip where the recommendation actually moved, so the radial plot has a story
+    moved = r.groupby(["source", "pair", "hour"]).filter(
+        lambda g: ((g["status"] == "chosen") & (g["detour_pct"] > 0)).any())
+    pick = moved if not moved.empty else r
+    best = pick.loc[pick.groupby(["source", "pair", "hour"])["drop_c"].transform("max").idxmax()]
+    g = r[(r["source"] == best["source"]) & (r["pair"] == best["pair"])
+          & (r["hour"] == best["hour"])]
+    axr = fig.add_subplot(1, 3, 3, polar=True)
+    ax[2].remove()
+    ang = np.linspace(0, 2 * np.pi, 4, endpoint=False)
+    v = g[crit].to_numpy(dtype=float)
+    rng = v.max(0) - v.min(0)
+    n = np.where(rng > 1e-9, 1 - (v - v.min(0)) / np.where(rng > 1e-9, rng, 1), 0.5)
+    n[:, 2] = 1 - n[:, 2]                           # canopy: more is better
+    n = np.column_stack([n, 1 - g["detour_pct"].to_numpy() / max(1e-9, g["detour_pct"].max())])
+    for row, name, st in zip(n, g["route"], g["status"]):
+        vals = np.r_[row, row[0]]
+        col = {"chosen": C[2], "shortest": C[7], "too long": "#b9b9b9"}.get(st, C[0])
+        axr.plot(np.r_[ang, ang[0]], vals, color=col, lw=1.8 if st == "chosen" else 1.0,
+                 label=f"{name} ({st})")
+        axr.fill(np.r_[ang, ang[0]], vals, color=col, alpha=0.08)
+    axr.set_xticks(ang)
+    axr.set_xticklabels(["cooler", "shorter", "more canopy", "less detour"], fontsize=7)
+    axr.set_yticklabels([])
+    axr.set_title(f"(c) pair {int(best['pair'])} at {int(best['hour'])}:00\n"
+                  "(1 = best in this candidate set)", fontsize=8.5)
+    axr.legend(fontsize=6.2, loc="upper right", bbox_to_anchor=(1.28, 1.14))
+    save(fig, out, "multiobjective.png")
+
+    n_front = r.groupby(["source", "pair", "hour"])["pareto"].sum()
+    log.info("  Pareto-optimal candidates per trip: mean %.2f of %.2f",
+             n_front.mean(), r.groupby(["source", "pair", "hour"]).size().mean())
+
+
+def fig_venues(tables, out):
+    """Venue heat against the cooling a router could actually reach there."""
+    f, g = tables / "venue_summary.csv", tables / "venue_routes.csv"
+    if not (f.exists() and g.exists()):
+        log.info("  (skipped venues: tables missing)")
+        return
+    v, ev = pd.read_csv(f), pd.read_csv(g)
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.2))
+
+    sc = ax[0].scatter(v["obs_dlst_c"], v["eligible_available_c"] if "eligible_available_c" in v
+                       else v["eligible_available"], s=24 + 900 * v["changed"],
+                       c=v["canopy"], cmap=SEQ, edgecolors="#333333", linewidths=0.5, zorder=3)
+    fig.colorbar(sc, ax=ax[0], shrink=0.85, label="mean canopy along trips (%)")
+    for _, row in v.iterrows():
+        short = row["venue"].replace(" Los Angeles", "").replace(" Pacific Palisades", "")
+        short = short.replace(" Recreation Area", "").replace(" Inglewood", "").replace(" Pasadena", "")
+        ax[0].annotate(short, (row["obs_dlst_c"], row["eligible_available"]),
+                       fontsize=6.2, xytext=(4, 3), textcoords="offset points")
+    ax[0].axvline(0, color="#888888", lw=1, ls=":")
+    ax[0].set_xlabel("observed June–July LST anomaly at the venue (°C)")
+    ax[0].set_ylabel("cooling reachable within the detour cap (°C)")
+    ax[0].set_title("(a) the hottest venues are not where routing helps\n"
+                    "(bubble size = share of trips rerouted)", fontsize=9.5)
+
+    b = ev.groupby(pd.cut(ev["mean_canopy_100m"], [0, 3, 6, 12, 25, 100]), observed=True).agg(
+        n=("pair", "size"), avail=("best_available_drop_c", "mean"),
+        elig=("best_eligible_drop_c", "mean"), changed=("changed", "mean"))
+    x = np.arange(len(b))
+    ax[1].bar(x - 0.2, b["avail"], width=0.4, color=C[0], label="before the detour cap")
+    ax[1].bar(x + 0.2, b["elig"], width=0.4, color=C[2], label="after the cap")
+    for i, (n, ch) in enumerate(zip(b["n"], b["changed"])):
+        ax[1].annotate(f"n={n}\n{100 * ch:.0f}% rerouted", (i, 0.02), ha="center",
+                       fontsize=6.4, color="#333333")
+    ax[1].set_xticks(x)
+    ax[1].set_xticklabels([f"{iv.left:g}–{iv.right:g}" for iv in b.index], fontsize=8)
+    ax[1].set_xlabel("neighbourhood canopy at the origin (%)")
+    ax[1].set_ylabel("available cooling (°C)")
+    ax[1].set_title("(b) what the cap removes, by how leafy the origin is", fontsize=9.5)
+    ax[1].legend(fontsize=7.5)
+    save(fig, out, "venues.png")
+
+
+def fig_per_date(tables, out):
+    """Per-date route-ranking skill against the ceiling a date-blind model cannot pass."""
+    need = ["per_date_benchmark_by_date.csv", "date_ceiling.csv", "date_ceiling_summary.csv"]
+    if not all((tables / f).exists() for f in need):
+        log.info("  (skipped per_date: run scripts.date_aware first)")
+        return
+    bd = pd.read_csv(tables / "per_date_benchmark_by_date.csv")
+    dc = pd.read_csv(tables / "date_ceiling.csv")
+    ceil = pd.read_csv(tables / "date_ceiling_summary.csv")["ceiling_top1_pct"].iloc[0]
+
+    fig, ax = plt.subplots(1, 3, figsize=(13.2, 3.9))
+    piv = bd.pivot(index="date", columns="variant", values="top1_pct")
+    x = np.arange(len(piv))
+    for i, col in enumerate(piv.columns):
+        ax[0].plot(x, piv[col], "o-", color=C[i], lw=1.4, ms=4, label=col)
+    ax[0].axhline(ceil, color=C[1], ls="--", lw=1.4,
+                  label=f"date-blind ceiling {ceil:.0f}%")
+    ax[0].set_xticks(x)
+    ax[0].set_xticklabels([d[5:] for d in piv.index], rotation=60, fontsize=7)
+    ax[0].set_ylabel("same coolest route as the satellite (%)")
+    ax[0].set_title("(a) skill swings by date, and the ceiling is unreachable", fontsize=9.5)
+    ax[0].legend(fontsize=6.6, loc="lower left")
+
+    # what separates a good day from a bad one is the overpass time, not the day's contrast
+    # (r = +0.56 against hour, +0.18 against the observed spread)
+    if "overpass_hour" in dc:
+        ax[1].scatter(dc["overpass_hour"], dc["pairwise_acc"], s=40, c=C[0], zorder=3)
+        for _, r in dc.iterrows():
+            ax[1].annotate(r["local_date"][5:], (r["overpass_hour"], r["pairwise_acc"]),
+                           fontsize=6.2, xytext=(4, 2), textcoords="offset points")
+        ax[1].set_xlabel("local hour of the overpass")
+        ax[1].set_title("(b) morning scenes are the hard ones", fontsize=9.5)
+    else:
+        ax[1].scatter(dc["obs_spread_c"], dc["pairwise_acc"], s=40, c=C[0], zorder=3)
+        ax[1].set_xlabel("observed candidate spread that day (°C)")
+        ax[1].set_title("(b) day-to-day difficulty", fontsize=9.5)
+    ax[1].axhline(50, color="#888888", ls=":", lw=1)
+    ax[1].set_ylabel("pairwise ordering agreement (%)")
+
+    piv2 = bd.pivot(index="date", columns="variant", values="pairwise_acc_pct")
+    base = "static baseline"
+    others = [c for c in piv2.columns if c != base]
+    w = 0.8 / max(1, len(others))
+    for i, col in enumerate(others):
+        ax[2].bar(x + i * w - 0.4 + w / 2, piv2[col] - piv2[base], width=w,
+                  color=C[i + 1], label=f"{col} − static")
+    ax[2].axhline(0, color="#333333", lw=1)
+    ax[2].set_xticks(x)
+    ax[2].set_xticklabels([d[5:] for d in piv2.index], rotation=60, fontsize=7)
+    ax[2].set_ylabel("change in pairwise agreement (pts)")
+    ax[2].set_title("(c) date-aware variants buy nothing consistent", fontsize=9.5)
+    ax[2].legend(fontsize=6.6)
+    save(fig, out, "per_date.png")
+
+
+def fig_observed_vs_predicted(tables, out):
+    """Model-ranked routes against satellite-ranked routes, per pair and scene."""
+    f = tables / "observed_vs_predicted.csv"
+    if not f.exists():
+        log.info("  (skipped observed_vs_predicted: table missing)")
+        return
+    ev = pd.read_csv(f)
+    fig, ax = plt.subplots(1, 3, figsize=(12.6, 3.7))
+
+    c = ev["corr_pearson"].dropna()
+    ax[0].hist(c, bins=np.arange(-1, 1.05, 0.1), color=C[0], alpha=0.85)
+    ax[0].axvline(c.median(), color=C[1], lw=1.6,
+                  label=f"median {c.median():.2f}")
+    ax[0].axvline(0, color="#777777", lw=1, ls=":")
+    ax[0].set_xlabel("correlation across candidates, predicted vs observed")
+    ax[0].set_ylabel("pair-scenes")
+    ax[0].set_title("(a) do the two agree on the ordering?")
+    ax[0].legend(fontsize=7)
+
+    ax[1].scatter(ev["obs_drop_available_c"], ev["obs_drop_of_model_pick_c"], s=9,
+                  alpha=0.35, color=C[0], edgecolors="none")
+    lim = np.nanpercentile(ev["obs_drop_available_c"], 99.5)
+    ax[1].plot([0, lim], [0, lim], color=C[1], lw=1.2, ls="--", label="captures all of it")
+    ax[1].set_xlim(-0.05, lim)
+    ax[1].set_ylim(-lim * 0.35, lim)
+    ax[1].set_xlabel("observed cooling available (°C)")
+    ax[1].set_ylabel("observed cooling of the model's pick (°C)")
+    share = ev["obs_drop_of_model_pick_c"].sum() / ev["obs_drop_available_c"].sum()
+    ax[1].set_title(f"(b) {100 * share:.0f} % of available cooling captured")
+    ax[1].legend(fontsize=7, loc="upper left")
+
+    g = ev.groupby("n_candidates").agg(top1=("top1_agree", "mean"),
+                                       pw=("pairwise_acc", "mean"), n=("pair", "size"))
+    g = g[g["n"] >= 20]
+    x = np.arange(len(g))
+    ax[2].bar(x - 0.2, 100 * g["top1"], width=0.4, color=C[0], label="same coolest route")
+    ax[2].bar(x + 0.2, 100 * g["pw"], width=0.4, color=C[2], label="pairwise ordering")
+    ax[2].plot(x - 0.2, 100 / g.index.to_numpy(), "k_", ms=14, label="chance (top-1)")
+    ax[2].axhline(50, color="#777777", lw=1, ls=":")
+    ax[2].set_xticks(x)
+    ax[2].set_xticklabels([f"{i}\n(n={int(v)})" for i, v in zip(g.index, g["n"])], fontsize=7.5)
+    ax[2].set_xlabel("candidates compared")
+    ax[2].set_ylabel("agreement (%)")
+    ax[2].set_title("(c) agreement by candidate-set size")
+    ax[2].legend(fontsize=7)
+    save(fig, out, "observed_vs_predicted.png")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config", default=None)
+    ap.add_argument("--only", nargs="*", default=None,
+                    help="figure function suffixes to run, e.g. --only pipeline multiobjective")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -367,23 +666,41 @@ def main():
     out = cfg.path("reports", "figures_dir")
     tables = cfg.path("reports", "tables_dir")
     out.mkdir(parents=True, exist_ok=True)
+    # figures that need neither the training table nor the model
+    cheap = {"pipeline": lambda: fig_pipeline(out),
+             "multiobjective": lambda: fig_multiobjective(tables, out),
+             "observed_vs_predicted": lambda: fig_observed_vs_predicted(tables, out),
+             "venues": lambda: fig_venues(tables, out),
+             "per_date": lambda: fig_per_date(tables, out)}
+    if args.only and set(args.only) <= set(cheap):
+        for name in args.only:
+            cheap[name]()
+        print(f"\nFigures -> {out}")
+        return
+
     df = pd.read_csv(cfg.path("data", "dataset_csv"))
     features = [f for f in features_for(cfg) if f in df.columns]
     log.info("Figures from %d rows -> %s", len(df), out)
 
-    fig_lst_distribution(df, out)
-    fig_scene_means(df, out)
-    fig_variance_decomposition(df, out)
-    fig_landcover_scatter(df, out)
-    fig_correlation(df, features, out)
-    fig_boxplots(df, features, out)
-    fig_scene_maps(df, out)
-    fig_predicted_map(df, cfg, out)
-    fig_actual_vs_predicted(df, cfg, out)
-    fig_model_comparison(tables, out)
-    fig_importance(tables, out)
-    fig_robustness(tables, out)
-    fig_route_examples(cfg, out)
+    todo = {
+        "lst_distribution": lambda: fig_lst_distribution(df, out),
+        "scene_means": lambda: fig_scene_means(df, out),
+        "variance_decomposition": lambda: fig_variance_decomposition(df, out),
+        "landcover_scatter": lambda: fig_landcover_scatter(df, out),
+        "correlation": lambda: fig_correlation(df, features, out),
+        "boxplots": lambda: fig_boxplots(df, features, out),
+        "scene_maps": lambda: fig_scene_maps(df, out),
+        "predicted_map": lambda: fig_predicted_map(df, cfg, out),
+        "actual_vs_predicted": lambda: fig_actual_vs_predicted(df, cfg, out),
+        "model_comparison": lambda: fig_model_comparison(tables, out),
+        "importance": lambda: fig_importance(tables, out),
+        "robustness": lambda: fig_robustness(tables, out),
+        "route_examples": lambda: fig_route_examples(cfg, out),
+        **cheap,
+    }
+    for name, fn in todo.items():
+        if args.only is None or name in args.only:
+            fn()
     print(f"\nFigures -> {out}")
 
 

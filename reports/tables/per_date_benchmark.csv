@@ -1,0 +1,4 @@
+variant,dates,pair_scenes,pairwise_acc_pct,top1_pct,len_diff_pct,captured_pct,pred_spread_c
++ interactions,13,1103.0,67.95,44.33,0.99,62.35,0.865
+pattern x amplitude,13,1103.0,69.92,47.14,0.73,65.4,0.833
+static baseline,13,1103.0,68.64,46.24,0.43,63.15,0.895

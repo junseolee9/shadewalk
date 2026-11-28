@@ -1,0 +1,317 @@
+"""Olympic-venue case study: where is the heat, and where would a cooler route help?
+
+    python -m scripts.venues --origins 2 --addresses 0           # venues only
+    python -m scripts.venues --origins 2 --addresses 100         # + sampled origins
+
+Routes are generated towards announced LA28 competition venues that fall inside the
+ECOSTRESS coverage box, from (a) random built-up points 0.8-3 km away, and (b) a pool of
+randomly sampled origins across the basin, each routed to its nearest venue. Venue
+coordinates are resolved with the OpenRouteService geocoder rather than typed in by hand,
+and cached, so the list of names is the only thing taken on trust.
+
+Two outputs:
+  venue_heat.csv    observed June--July LST anomaly around each venue, with canopy, so the
+                    venues most exposed to heat can be ranked independently of any routing
+  venue_routes.csv  per trip-hour routing result, same schema as route_eval.csv
+
+The evaluation window is June--July, matching the review request; August scenes are kept in
+the training table but excluded from the observed anomaly reported here.
+"""
+import argparse
+import json
+import logging
+
+import numpy as np
+import pandas as pd
+
+from shadewalk import model as M
+from shadewalk.config import load_config
+from shadewalk.landcover import LandCover
+from shadewalk.recommend import Recommender
+from shadewalk.ecostress import find_granules
+from shadewalk.routing import FreeRouteClient, ORSClient, haversine
+from shadewalk.scoring import decide
+
+from scripts.evaluate_routes import EVAL_HOURS, QuotaExceeded, _copy, cached_candidates
+from scripts.observed_vs_predicted import SceneLST
+
+log = logging.getLogger(__name__)
+
+# Announced LA28 competition and ceremony sites. Venues outside the ECOSTRESS box we
+# downloaded (Long Beach, Anaheim, Carson, San Clemente, and the out-of-state football and
+# canoe sites) cannot be evaluated here and are dropped automatically by the bbox filter.
+VENUES = [
+    "Los Angeles Memorial Coliseum",
+    "BMO Stadium Los Angeles",
+    "Galen Center Los Angeles",
+    "Dedeaux Field Los Angeles",
+    "Crypto.com Arena Los Angeles",
+    "Peacock Theater Los Angeles",
+    "Los Angeles Convention Center",
+    "Dodger Stadium Los Angeles",
+    "SoFi Stadium Inglewood",
+    "Intuit Dome Inglewood",
+    "Kia Forum Inglewood",
+    "Rose Bowl Pasadena",
+    "Pauley Pavilion Los Angeles",
+    "Drake Stadium UCLA Los Angeles",
+    "Riviera Country Club Pacific Palisades",
+    "Sepulveda Basin Recreation Area Los Angeles",
+    "Santa Monica Beach",
+    "Venice Beach Los Angeles",
+    "Exposition Park Los Angeles",
+    "Griffith Park Los Angeles",
+]
+
+
+def geocode_venues(cfg, router, path):
+    """Venue name -> (lon, lat), cached on disk so the geocoder is called once.
+
+    The geocoder answers every query with *something*, and for a venue it does not know it
+    returns a plausible-looking but wrong place (observed: "Peacock Theater" resolving to
+    Westwood, "Griffith Park" to a point already claimed by another venue). Two cheap
+    guards catch that: the returned label must contain the query's distinctive first word,
+    and no two venues may resolve to the same coordinates.
+    """
+    if path.exists():
+        return pd.read_csv(path)
+    rows, seen = [], {}
+    for name in VENUES:
+        try:
+            hits = router.suggest(name, cfg.bbox, size=3)
+        except Exception as e:
+            log.warning("  %-45s not geocoded (%s)", name, str(e)[:60])
+            continue
+        token = name.split()[0].lower()
+        good = [h for h in hits if token in h[0].lower()]
+        if not good:
+            log.warning("  %-45s rejected: no match whose label contains %r (got %s)",
+                        name, token, [h[0][:40] for h in hits[:2]])
+            continue
+        label, lon, lat = good[0]
+        if not cfg.bbox.contains(np.array([lon]), np.array([lat]))[0]:
+            log.info("  %-45s outside the ECOSTRESS box, skipped", name)
+            continue
+        key = (round(lon, 4), round(lat, 4))
+        if key in seen:
+            log.warning("  %-45s rejected: same coordinates as %s", name, seen[key])
+            continue
+        seen[key] = name
+        rows.append({"venue": name, "geocoder_label": label,
+                     "lon": round(lon, 6), "lat": round(lat, 6)})
+        log.info("  %-45s %.4f, %.4f  (%s)", name, lon, lat, label[:48])
+    out = pd.DataFrame(rows)
+    out.to_csv(path, index=False)
+    return out
+
+
+def observed_heat(cfg, venues, lc, radius_m=350, months=(6, 7)):
+    """Observed LST anomaly around each venue, per June--July scene.
+
+    Sampled straight from the granule rasters rather than from the training table: that
+    table keeps only 4000 pixels per scene, which leaves a handful of pixels near any one
+    venue. Here every venue gets one value per scene that covers it.
+    """
+    pre = cfg["preprocess"]
+    scene = (pd.read_csv(cfg.path("data", "dataset_csv"), usecols=["granule", "scene_mean_c", "date"])
+               .groupby("granule")[["scene_mean_c", "date"]].first())
+    keep = scene.index[pd.to_datetime(scene["date"]).dt.month.isin(months)]
+    log.info("observed heat from %d June--July scenes", len(keep))
+
+    # a small grid around the venue, one ECOSTRESS pixel apart
+    step = 70.0 / 111_320
+    off = np.arange(-2, 3) * step
+    per_scene = []
+    for g in find_granules(cfg.path("data", "ecostress_dir")):
+        if g.key not in keep:
+            continue
+        try:
+            sc = SceneLST(g, pre["keep_qc_values"], tuple(pre["lst_valid_range_c"]),
+                          pre["max_lst_err_k"])
+        except Exception:
+            continue
+        smean = float(scene.loc[g.key, "scene_mean_c"])
+        for _, v in venues.iterrows():
+            dlon, dlat = np.meshgrid(off / np.cos(np.radians(v["lat"])), off)
+            lon, lat = v["lon"] + dlon.ravel(), v["lat"] + dlat.ravel()
+            vals = sc.sample(lon, lat)
+            vals = vals[np.isfinite(vals) & (haversine(v["lon"], v["lat"], lon, lat) <= radius_m)]
+            if vals.size < 3:
+                continue
+            per_scene.append({"venue": v["venue"], "granule": g.key,
+                              "obs_lst_c": float(vals.mean()),
+                              "obs_dlst_c": float(vals.mean()) - smean})
+    ps = pd.DataFrame(per_scene)
+    cov = lc.features(venues["lon"].to_numpy(), venues["lat"].to_numpy())
+    land = venues.assign(canopy_100m=np.round(cov["canopy_100m"], 2),
+                         impervious_100m=np.round(cov["impervious_100m"], 2))
+    if ps.empty:
+        return land.assign(n_scenes=0, obs_dlst_c=np.nan, obs_lst_c=np.nan)
+    agg = (ps.groupby("venue")
+             .agg(n_scenes=("granule", "nunique"), obs_dlst_c=("obs_dlst_c", "mean"),
+                  obs_dlst_sd=("obs_dlst_c", "std"), obs_lst_c=("obs_lst_c", "mean"))
+             .round(3).reset_index())
+    out = land[["venue", "canopy_100m", "impervious_100m"]].merge(agg, on="venue", how="left")
+    return out.sort_values("obs_dlst_c", ascending=False)
+
+
+def sample_origins(cfg, lc, rng, centre, n, min_km, max_km, tries=400):
+    """Random built-up points within [min_km, max_km] of `centre`."""
+    got = []
+    for _ in range(tries):
+        if len(got) >= n:
+            break
+        km = rng.uniform(min_km, max_km, 256)
+        th = rng.uniform(0, 2 * np.pi, 256)
+        lat = centre[1] + (km / 111.32) * np.sin(th)
+        lon = centre[0] + (km / (111.32 * np.cos(np.radians(centre[1])))) * np.cos(th)
+        inside = cfg.bbox.contains(lon, lat)
+        f = lc.features(lon, lat)
+        ok = np.nonzero(inside & np.isfinite(f["impervious_pct"]) & (f["impervious_pct"] > 10)
+                        & np.isfinite(f["canopy_100m"]))[0]
+        for i in ok:
+            if len(got) < n:
+                got.append((float(lon[i]), float(lat[i]), float(f["canopy_100m"][i])))
+    return got
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--origins", type=int, default=2, help="sampled origins per venue")
+    ap.add_argument("--addresses", type=int, default=0,
+                    help="extra origins sampled across the basin, routed to the nearest venue")
+    ap.add_argument("--candidates", type=int, default=8, help="candidate cap per trip")
+    ap.add_argument("--sleep", type=float, default=1.6)
+    ap.add_argument("--provider", choices=["ors", "freeroute"], default="freeroute")
+    ap.add_argument("--offline", action="store_true")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    cfg = load_config(args.config)
+    # More alternatives than the five used earlier: the review asked for a fuller option
+    # set, and extra perpendicular offsets are the only knob that produces genuinely
+    # different corridors rather than near-duplicates.
+    cfg["routing"]["via_offsets"] = [0.15, -0.15, 0.25, -0.25, 0.35, -0.35, 0.5, -0.5]
+    cfg["routing"]["max_candidates"] = args.candidates
+
+    tables = cfg.path("reports", "tables_dir")
+    base = cfg.path("data", "dataset_csv").parent
+    cache = base.parent / "cache" / "routes" / args.provider / "venues"
+    cache.mkdir(parents=True, exist_ok=True)
+    router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
+    geocoder = ORSClient(cfg)                     # freeroute has no geocoding endpoint
+
+    venues = geocode_venues(cfg, geocoder, base / "venues.csv")
+    log.info("%d venues inside the box", len(venues))
+    lc = LandCover.from_config(cfg)
+    heat = observed_heat(cfg, venues, lc)
+    heat.to_csv(tables / "venue_heat.csv", index=False)
+    log.info("\n%s", heat.to_string(index=False))
+
+    pairs_path = base / f"venue_pairs_{args.provider}.csv"
+    rng = np.random.default_rng(cfg["preprocess"]["random_seed"])
+    if pairs_path.exists():
+        pairs = pd.read_csv(pairs_path)
+    else:
+        rows = []
+        for _, v in venues.iterrows():
+            for lon, lat, can in sample_origins(cfg, lc, rng, (v["lon"], v["lat"]),
+                                                args.origins, 0.8, 3.0):
+                rows.append({"pair": len(rows), "kind": "near-venue", "venue": v["venue"],
+                             "start_lon": lon, "start_lat": lat,
+                             "end_lon": v["lon"], "end_lat": v["lat"],
+                             "straight_km": round(haversine(lon, lat, v["lon"], v["lat"]) / 1000, 3),
+                             "mean_canopy_100m": round(can, 2)})
+        if args.addresses:
+            b = cfg.bbox
+            pool = []
+            while len(pool) < args.addresses:
+                lon = rng.uniform(b.min_lon, b.max_lon, 4096)
+                lat = rng.uniform(b.min_lat, b.max_lat, 4096)
+                f = lc.features(lon, lat)
+                ok = np.nonzero(np.isfinite(f["impervious_pct"]) & (f["impervious_pct"] > 10)
+                                & np.isfinite(f["canopy_100m"]))[0]
+                for i in ok:
+                    d = haversine(lon[i], lat[i], venues["lon"].to_numpy(), venues["lat"].to_numpy())
+                    j = int(np.argmin(d))
+                    if 800 <= d[j] <= 3000 and len(pool) < args.addresses:
+                        pool.append((float(lon[i]), float(lat[i]), float(f["canopy_100m"][i]), j,
+                                     float(d[j])))
+            for lon, lat, can, j, d in pool:
+                v = venues.iloc[j]
+                rows.append({"pair": len(rows), "kind": "sampled-origin", "venue": v["venue"],
+                             "start_lon": lon, "start_lat": lat,
+                             "end_lon": v["lon"], "end_lat": v["lat"],
+                             "straight_km": round(d / 1000, 3), "mean_canopy_100m": round(can, 2)})
+        pairs = pd.DataFrame(rows)
+        pairs.to_csv(pairs_path, index=False)
+    log.info("%d trips (%s)", len(pairs), pairs["kind"].value_counts().to_dict())
+
+    rec = Recommender(cfg, M.load(cfg), router, lc)
+    sc = cfg["scoring"]
+    rows, ranked, failed = [], [], 0
+    for _, p in pairs.iterrows():
+        try:
+            routes = cached_candidates(router, p, cache, args.sleep, args.offline)
+        except QuotaExceeded as e:
+            log.warning("quota exhausted at trip %d: %s -- rerun later, cache is kept",
+                        int(p["pair"]), str(e)[:120])
+            break
+        if not routes or len(routes) < 2:
+            failed += 1
+            continue
+        for hour in EVAL_HOURS:
+            stats = [rec._stats(r, hour, use_model=True) for r in routes]
+            d = decide([s for s in map(_copy, stats)], sc["weights"], sc["max_detour"],
+                       sc["min_cooling_c"])
+            short, best = d.shortest, d.chosen
+            elig = [s for s in d.ranked if s.eligible]
+            rows.append({"pair": int(p["pair"]), "kind": p["kind"], "venue": p["venue"],
+                         "hour": hour, "n_candidates": len(routes), "n_eligible": len(elig),
+                         "mean_canopy_100m": p["mean_canopy_100m"],
+                         "straight_km": p["straight_km"],
+                         "shortest_m": round(short.distance_m), "chosen_m": round(best.distance_m),
+                         "detour_pct": round(100 * (best.distance_m / short.distance_m - 1), 2),
+                         "mean_drop_c": round(short.mean_lst_c - best.mean_lst_c, 3),
+                         "shade_gain_pct": round(best.shade_pct - short.shade_pct, 3),
+                         "changed": best.name != short.name,
+                         "best_available_drop_c": round(
+                             short.mean_lst_c - min(s.mean_lst_c for s in stats), 3),
+                         "best_eligible_drop_c": round(
+                             short.mean_lst_c - min(s.mean_lst_c for s in elig), 3)})
+            for rank, s in enumerate(d.ranked, 1):
+                ranked.append({"pair": int(p["pair"]), "venue": p["venue"], "hour": hour,
+                               "rank": rank, "route": s.name, "distance_m": round(s.distance_m),
+                               "detour_pct": round(100 * (s.distance_m / short.distance_m - 1), 2),
+                               "mean_lst_c": round(s.mean_lst_c, 3),
+                               "shade_pct": round(s.shade_pct, 2),
+                               "score": None if s.score is None else round(s.score, 4),
+                               "status": ("shortest" if s.name == short.name else
+                                          "chosen" if s.name == best.name else
+                                          "too long" if not s.eligible else "ok")})
+        if len(rows) % 90 == 0:
+            log.info("  %d trip-hours scored", len(rows))
+    lc.close()
+
+    ev = pd.DataFrame(rows)
+    ev.to_csv(tables / "venue_routes.csv", index=False)
+    pd.DataFrame(ranked).to_csv(tables / "venue_ranked.csv", index=False)
+    if ev.empty:
+        log.warning("nothing scored (%d unroutable)", failed)
+        return
+    by_venue = (ev.groupby("venue")
+                  .agg(trip_hours=("pair", "count"), candidates=("n_candidates", "mean"),
+                       canopy=("mean_canopy_100m", "mean"),
+                       available=("best_available_drop_c", "mean"),
+                       eligible_available=("best_eligible_drop_c", "mean"),
+                       cooling=("mean_drop_c", "mean"), changed=("changed", "mean"))
+                  .round(3).reset_index())
+    by_venue = by_venue.merge(heat[["venue", "obs_dlst_c", "n_scenes", "canopy_100m"]], on="venue", how="left")
+    by_venue.to_csv(tables / "venue_summary.csv", index=False)
+    log.info("\n%s", by_venue.sort_values("obs_dlst_c", ascending=False).to_string(index=False))
+    log.info("\n%d trips unroutable; tables -> %s", failed, tables)
+
+
+if __name__ == "__main__":
+    main()
