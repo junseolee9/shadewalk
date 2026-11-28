@@ -11,13 +11,14 @@ from pyproj import Transformer
 class RasterSampler:
     """Keeps a GeoTIFF open and returns values at lon/lat. Out-of-range or nodata -> NaN."""
 
-    def __init__(self, path: Path, valid_max: float = 100.0):
+    def __init__(self, path: Path, valid_max: float = 100.0, valid_min: float = 0.0):
         self.path = Path(path)
         if not self.path.exists():
             raise FileNotFoundError(f"Raster not found: {self.path}. See README > Data.")
         self.src = rasterio.open(self.path)
         self.to_crs = Transformer.from_crs("EPSG:4326", self.src.crs, always_xy=True)
         self.valid_max = valid_max
+        self.valid_min = valid_min   # percent rasters: < 0 is fill; signed rasters pass -inf
 
     def sample(self, lon, lat) -> np.ndarray:
         lon = np.atleast_1d(np.asarray(lon, dtype="float64"))
@@ -29,7 +30,7 @@ class RasterSampler:
         if inside.any():
             vals = np.array([v[0] for v in self.src.sample(zip(xs[inside], ys[inside]))], dtype="float64")
             nod = self.src.nodata
-            bad = (vals > self.valid_max) | (vals < 0)
+            bad = (vals > self.valid_max) | (vals < self.valid_min)
             if nod is not None:
                 bad |= vals == nod
             vals[bad] = np.nan  # NLCD uses 254/255 or 127/250 as fill values

@@ -42,6 +42,9 @@ GROUP_COLUMNS = {
     # constant inside a scene, so the forest used it as a day ID; a product varies pixel by
     # pixel and can express "canopy cools more on hot / sunny days" instead.
     "airtemp_x": ["canopy_x_airtemp", "impervious_x_airtemp", "canopy_x_shortwave", "impervious_x_shortwave"],
+    # Sun on the slope at the overpass. Sun position alone is one number per scene; combined
+    # with each pixel's slope and aspect it varies pixel by pixel (south-facing slopes heat).
+    "terrain": ["illum_cos", "illum_excess", "slope_deg", "eastness", "northness", "tpi_500m", "tpi_2km"],
 }
 GROUPS = ("base", *GROUP_COLUMNS)
 LOCATION = ["lat", "lon"]
@@ -165,7 +168,8 @@ def _cells(radius_m: float, res: float) -> int:
 
 
 def _write(arr, profile, path: Path):
-    p = dict(profile, dtype="float32", nodata=np.nan, compress="deflate", tiled=True)
+    p = dict(profile, dtype="float32", nodata=np.nan, compress="deflate", tiled=True,
+             blockxsize=256, blockysize=256)   # the source's block size may not be valid for tiles
     path.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(path, "w", **p) as ds:
         ds.write(arr.astype("float32"), 1)
@@ -226,7 +230,7 @@ def _sample_rasters(df, paths: dict) -> pd.DataFrame:
     out = {}
     lon, lat = df["lon"].to_numpy(), df["lat"].to_numpy()
     for col, p in paths.items():
-        s = RasterSampler(p, valid_max=np.inf)
+        s = RasterSampler(p, valid_max=np.inf, valid_min=-np.inf)   # nodata is NaN in these rasters
         try:
             out[col] = s.sample(lon, lat)
         finally:
@@ -266,8 +270,67 @@ def airtemp_x(df, cfg):
     }, index=df.index)
 
 
+TERRAIN_STATIC = ["slope_deg", "aspect_deg", "eastness", "northness", "tpi_500m", "tpi_2km"]
+
+
+def build_terrain_rasters(cfg: Config) -> dict:
+    """Slope, aspect and topographic position from the 70 m ECOSTRESS-height DEM.
+
+    Same 70 m grid as the LST label, so slope is measured at the scale the label sees.
+    aspect = compass direction the slope faces (downhill), clockwise from north.
+    eastness / northness = sin(slope) * sin / cos(aspect): 0 on flat ground, so flat pixels
+    do not get an arbitrary direction. tpi = height above the mean of the surrounding window.
+    """
+    dem, prof = _read(cfg.path("data", "elevation_tif"))
+    res = prof["transform"].a
+    dz_drow, dz_dcol = np.gradient(dem, res)
+    gx, gy = dz_dcol, -dz_drow                     # east and north components of the uphill gradient
+    slope = np.arctan(np.hypot(gx, gy))
+    aspect = np.degrees(np.arctan2(-gx, -gy)) % 360   # downhill direction = the way the slope faces
+    out = {
+        "slope_deg": np.degrees(slope),
+        "aspect_deg": aspect,
+        "eastness": np.sin(slope) * np.sin(np.radians(aspect)),
+        "northness": np.sin(slope) * np.cos(np.radians(aspect)),
+        "tpi_500m": dem - _window_mean(dem, _cells(250, res)),
+        "tpi_2km": dem - _window_mean(dem, _cells(1000, res)),
+    }
+    d = cfg.path("data", "elevation_tif").parent / "terrain"
+    paths = {}
+    for k, a in out.items():
+        paths[k] = d / f"{k}.tif"
+        _write(a.astype("float32"), prof, paths[k])
+    return paths
+
+
+def terrain(df, cfg):
+    """Static terrain at each pixel plus the cosine of the sun's incidence angle on the slope
+    at the overpass (1 = sun straight onto the slope, <= 0 = slope faces away from the sun):
+
+        cos i = cos Z cos S + sin Z sin S cos(A_sun - A_slope)
+
+    illum_excess = cos i - cos Z, the extra (or missing) sun due to the tilt; 0 on flat ground.
+    Cast shadows from neighbouring ridges are not modelled.
+    """
+    import pvlib
+    d = cfg.path("data", "elevation_tif").parent / "terrain"
+    if not all((d / f"{k}.tif").exists() for k in TERRAIN_STATIC):
+        build_terrain_rasters(cfg)
+    st = _sample_rasters(df, {k: d / f"{k}.tif" for k in TERRAIN_STATIC})
+    t = pd.DatetimeIndex(overpass_utc(df["granule"]))
+    sp = pvlib.solarposition.spa_python(t, df["lat"].to_numpy(), df["lon"].to_numpy())
+    z = np.radians(sp["apparent_zenith"].to_numpy())
+    az = np.radians(sp["azimuth"].to_numpy())
+    s, a = np.radians(st["slope_deg"].to_numpy()), np.radians(st["aspect_deg"].to_numpy())
+    cos_i = np.cos(z) * np.cos(s) + np.sin(z) * np.sin(s) * np.cos(az - a)
+    out = st.drop(columns="aspect_deg")
+    out["illum_cos"] = cos_i
+    out["illum_excess"] = cos_i - np.cos(z)
+    return out
+
+
 BUILDERS = {"airtemp": airtemp, "canopy_hr": canopy_hr, "landcover": landcover,
-            "buildings": buildings, "solar": solar, "airtemp_x": airtemp_x}
+            "buildings": buildings, "solar": solar, "airtemp_x": airtemp_x, "terrain": terrain}
 
 
 def add_groups(df: pd.DataFrame, cfg: Config, groups=None) -> pd.DataFrame:

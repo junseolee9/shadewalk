@@ -28,6 +28,27 @@ def test_groups_add_and_drop(cfg):
         columns_for(cfg, ["base", "not_a_group"])
 
 
+def test_terrain_aspect_convention(cfg, tmp_path):
+    """A plane rising to the north faces south (aspect 180) and has northness < 0."""
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from shadewalk.feature_groups import build_terrain_rasters
+    rows = np.arange(50, dtype="float32")[::-1, None]          # row 0 is the north edge = highest
+    dem = np.repeat(rows * 7.0, 50, axis=1)                     # 7 m rise per 70 m cell, ~5.7 deg
+    p = tmp_path / "dem.tif"
+    with rasterio.open(p, "w", driver="GTiff", width=50, height=50, count=1, dtype="float32",
+                       crs="EPSG:32611", transform=from_origin(380000, 3770000, 70, 70)) as ds:
+        ds.write(dem, 1)
+    cfg["data"]["elevation_tif"] = str(p)
+    paths = build_terrain_rasters(cfg)
+    with rasterio.open(paths["aspect_deg"]) as a, rasterio.open(paths["slope_deg"]) as s, \
+            rasterio.open(paths["northness"]) as n:
+        assert abs(a.read(1)[25, 25] - 180) < 1
+        assert abs(s.read(1)[25, 25] - np.degrees(np.arctan(0.1))) < 0.1
+        assert n.read(1)[25, 25] < 0
+
+
 def test_solar_keeps_rows_and_uses_no_label(cfg):
     df = pd.DataFrame({
         "granule": ["ECOv002_L2T_LSTE_44841_001_11SLT_20260602T180012_0713_01"] * 3,

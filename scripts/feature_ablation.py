@@ -31,14 +31,15 @@ from shadewalk.model import _scores, iter_folds, model_factories
 log = logging.getLogger(__name__)
 TARGET = "dlst_c"
 EXTRA = ["airtemp", "canopy_hr", "landcover", "buildings", "solar"]   # "all groups" = these five
-SINGLE = EXTRA + ["airtemp_x"]                                       # each tested alone on top of base
+SINGLE = EXTRA + ["airtemp_x", "terrain"]                            # each tested alone on top of base
 
 
 def configurations():
     """(name, groups, columns dropped)."""
     out = [("base", ["base"], ())]
     out += [(f"base + {g}", ["base", g], ()) for g in SINGLE]
-    out += [("base + buildings + airtemp_x", ["base", "buildings", "airtemp_x"], ())]
+    out += [("base + buildings + airtemp_x", ["base", "buildings", "airtemp_x"], ()),
+            ("base + buildings + airtemp_x + terrain", ["base", "buildings", "airtemp_x", "terrain"], ())]
     out += [("base + solar - hour", ["base", "solar"], ("hour",)),
             # the three groups that vary *within* a scene, without the scene-level weather/sun
             ("base + spatial groups", ["base", "canopy_hr", "landcover", "buildings"], ()),
