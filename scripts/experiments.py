@@ -21,7 +21,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.inspection import permutation_importance
 
 from shadewalk.config import load_config
-from shadewalk.dataset import features_for
+from shadewalk.dataset import features_for, load_table
 from shadewalk.model import SPLITS, TARGETS, cross_validate, iter_folds, model_factories
 
 log = logging.getLogger(__name__)
@@ -92,7 +92,7 @@ def main():
     out = cfg.path("reports", "tables_dir")
     out.mkdir(parents=True, exist_ok=True)
 
-    full = pd.read_csv(cfg.path("data", "dataset_csv"))
+    full = load_table(cfg)
     features = features_for(cfg)
     df = subsample(full, cfg["model"].get("grid_rows", 60000), seed)
     log.info("Grid runs on %d of %d rows (%d granules, %d dates)",

@@ -49,6 +49,43 @@ def test_terrain_aspect_convention(cfg, tmp_path):
         assert n.read(1)[25, 25] < 0
 
 
+def test_openmeteo_merges_date_ranges(cfg, tmp_path):
+    """Two cached files for one node (different date ranges) merge on the timestamp."""
+    import json
+
+    from shadewalk.feature_groups import _load_openmeteo, OM_VARS
+
+    def write(name, times, temp):
+        h = {"time": times, **{v: [temp] * len(times) for v in OM_VARS}}
+        (tmp_path / name).write_text(json.dumps({"hourly": h}))
+    write("34.00_-118.25_2026-06-01_2026-06-01.json", ["2026-06-01T00:00", "2026-06-01T01:00"], 20.0)
+    write("34.00_-118.25_2026-09-01_2026-09-01.json", ["2026-09-01T00:00"], 30.0)
+    cfg["features"]["sources"]["openmeteo_cache"] = str(tmp_path)
+    lats, lons, times, cube = _load_openmeteo(cfg)
+    assert len(times) == 3 and times.is_monotonic_increasing
+    assert list(cube["temperature_2m"][0, 0]) == [20.0, 20.0, 30.0]
+
+
+def test_load_table_names_missing_columns(cfg, tmp_path):
+    from shadewalk.dataset import load_table
+    p = tmp_path / "aug.csv"
+    pd.DataFrame({c: [1.0] for c in cfg["features"]["columns"]}).to_csv(p, index=False)
+    cfg["features"]["augmented_csv"] = str(p)
+    cfg["features"]["groups"] = ["base", "terrain"]
+    with pytest.raises(KeyError, match="illum_cos"):
+        load_table(cfg)
+
+
+def test_router_rejects_features_it_cannot_compute(cfg):
+    from types import SimpleNamespace
+
+    from shadewalk.recommend import Recommender
+    lc = SimpleNamespace(samplers={"canopy_pct": None, "impervious_pct": None, "canopy_100m": None,
+                                   "impervious_100m": None, "elevation_m": None})
+    with pytest.raises(ValueError, match="illum_cos"):
+        Recommender(cfg, (object(), ["lat", "lon", "illum_cos"], "dlst"), router=None, landcover=lc)
+
+
 def test_solar_keeps_rows_and_uses_no_label(cfg):
     df = pd.DataFrame({
         "granule": ["ECOv002_L2T_LSTE_44841_001_11SLT_20260602T180012_0713_01"] * 3,

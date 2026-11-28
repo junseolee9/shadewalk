@@ -24,7 +24,7 @@ from scipy import stats
 from sklearn.metrics import r2_score
 
 from shadewalk.config import load_config
-from shadewalk.dataset import features_for
+from shadewalk.dataset import features_for, load_table
 from shadewalk.model import TARGETS, _scores, iter_folds, model_factories, spatial_blocks
 
 log = logging.getLogger(__name__)
@@ -180,7 +180,7 @@ def main():
     seed = cfg["preprocess"]["random_seed"]
     out = cfg.path("reports", "tables_dir")
     out.mkdir(parents=True, exist_ok=True)
-    full = pd.read_csv(cfg.path("data", "dataset_csv"))
+    full = load_table(cfg)
     features = features_for(cfg)
     df = subsample(full, cfg["model"].get("grid_rows", 60000), seed)
     log.info("Robustness runs on %d of %d rows (%d granules, %d dates)\n",

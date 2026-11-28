@@ -12,10 +12,9 @@ its metrics are never overwritten.
 import argparse
 import json
 
-import pandas as pd
-
 from shadewalk import model
 from shadewalk.config import load_config
+from shadewalk.dataset import load_table
 
 
 def main():
@@ -37,9 +36,7 @@ def main():
         cfg["model"]["path"] = str(mp.with_name("rf_v2.joblib"))
         cfg["model"]["metrics_path"] = str(cfg.path("model", "metrics_path").with_name("metrics_v2.json"))
 
-    extra = [g for g in (f.get("groups") or ["base"]) if g != "base"]
-    src = cfg.path("features", "augmented_csv") if extra else cfg.path("data", "dataset_csv")
-    df = pd.read_csv(src)
+    df = load_table(cfg)
     rf, metrics = model.train(df, cfg)
     metrics["groups"] = f.get("groups") or ["base"]
     metrics["dropped_columns"] = args.drop

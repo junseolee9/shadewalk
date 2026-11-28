@@ -85,6 +85,10 @@ def solar(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
 
 # ----------------------------------------------------------------------- airtemp
 
+# Note: Open-Meteo's hourly shortwave_radiation is the mean over the *preceding* hour, but
+# it is interpolated here like an instantaneous value, so shortwave_rad lags the overpass
+# by about 30 min. Kept as is so published results stay reproducible; shift the radiation
+# timestamps back 30 min if this group is ever recomputed from scratch.
 OM_VARS = {"temperature_2m": "air_temp_c", "shortwave_radiation": "shortwave_rad",
            "relative_humidity_2m": "rel_humidity", "wind_speed_10m": "wind_speed"}
 
@@ -99,18 +103,26 @@ def _load_openmeteo(cfg: Config):
     files = sorted(cache.glob("*.json"))
     if not files:
         raise FileNotFoundError(f"No Open-Meteo cache in {cache}. Run: python -m scripts.fetch_layers openmeteo")
-    nodes = {}
+    # A node can have several cached files (one per date range fetched). Merge them on the
+    # timestamp, then put every node on one shared time axis, so values can never be
+    # paired with another file's hours.
+    parts: dict = {}
     for f in files:
         la, lo = map(float, re.match(r"(-?[\d.]+)_(-?[\d.]+)_", f.name).groups())
-        nodes[(la, lo)] = json.loads(f.read_text())["hourly"]
+        h = json.loads(f.read_text())["hourly"]
+        frame = pd.DataFrame({v: h[v] for v in OM_VARS},
+                             index=pd.DatetimeIndex(pd.to_datetime(h["time"], utc=True)), dtype=float)
+        parts.setdefault((la, lo), []).append(frame)
+    nodes = {k: pd.concat(v).groupby(level=0).last().sort_index() for k, v in parts.items()}
     lats = np.array(sorted({k[0] for k in nodes}))
     lons = np.array(sorted({k[1] for k in nodes}))
-    times = pd.DatetimeIndex(pd.to_datetime(next(iter(nodes.values()))["time"], utc=True))
+    times = pd.DatetimeIndex(sorted(set().union(*(n.index for n in nodes.values()))))
     cube = {v: np.full((len(lats), len(lons), len(times)), np.nan) for v in OM_VARS}
-    for (la, lo), h in nodes.items():
+    for (la, lo), frame in nodes.items():
         i, j = np.searchsorted(lats, la), np.searchsorted(lons, lo)
+        frame = frame.reindex(times)                 # hours this node lacks stay NaN
         for v in OM_VARS:
-            cube[v][i, j] = np.array(h[v], dtype=float)
+            cube[v][i, j] = frame[v].to_numpy()
     return lats, lons, times, cube
 
 
@@ -314,7 +326,10 @@ def terrain(df, cfg):
     """
     import pvlib
     d = cfg.path("data", "elevation_tif").parent / "terrain"
-    if not all((d / f"{k}.tif").exists() for k in TERRAIN_STATIC):
+    dem = cfg.path("data", "elevation_tif")
+    files = [d / f"{k}.tif" for k in TERRAIN_STATIC]
+    # rebuild when missing or older than the DEM they were derived from
+    if not all(f.exists() for f in files) or min(f.stat().st_mtime for f in files) < dem.stat().st_mtime:
         build_terrain_rasters(cfg)
     st = _sample_rasters(df, {k: d / f"{k}.tif" for k in TERRAIN_STATIC})
     t = pd.DatetimeIndex(overpass_utc(df["granule"]))

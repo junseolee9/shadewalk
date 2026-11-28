@@ -12,7 +12,7 @@ Protocol: `scripts/feature_ablation.py`. 59,954-row granule-stratified subsample
 | base + airtemp | 0.192 ± 0.146 | 3.98 | 2.92 | 0.592 | 71.6 % | +0.2 pp | 0.347 | 0.557 |
 | base + canopy_hr | 0.315 ± 0.032 | 3.69 | 2.71 | 0.602 | 71.4 % | +0.0 pp | 0.390 | 0.503 |
 | base + landcover | 0.312 ± 0.031 | 3.69 | 2.72 | 0.603 | 71.2 % | -0.1 pp | 0.390 | 0.505 |
-| base + buildings | 0.319 ± 0.036 | 3.67 | 2.70 | 0.613 | 71.5 % | +0.2 pp | 0.387 | 0.509 |
+| base + buildings | 0.319 ± 0.036 | 3.68 | 2.70 | 0.613 | 71.5 % | +0.2 pp | 0.387 | 0.509 |
 | base + solar | 0.276 ± 0.077 | 3.78 | 2.77 | 0.599 | 71.3 % | -0.0 pp | 0.384 | 0.540 |
 | base + airtemp_x | 0.332 ± 0.039 | 3.64 | 2.68 | 0.604 | 71.7 % | +0.4 pp | 0.411 | 0.509 |
 | base + terrain | 0.374 ± 0.034 | 3.52 | 2.56 | 0.727 | 74.7 % | +3.4 pp | 0.459 | 0.542 |
@@ -37,9 +37,9 @@ Protocol: `scripts/feature_ablation.py`. 59,954-row granule-stratified subsample
 | base + terrain | 0.310 ± 0.020 | 3.70 | 0.665 | 73.1 % | 0.381 |
 | base + buildings + airtemp_x | 0.266 ± 0.007 | 3.81 | 0.558 | 69.5 % | 0.312 |
 | base + buildings + airtemp_x + terrain | 0.324 ± 0.007 | 3.66 | 0.662 | 73.1 % | 0.394 |
-| base + solar - hour | 0.242 ± 0.023 | 3.87 | 0.523 | 69.4 % | 0.289 |
+| base + solar - hour | 0.243 ± 0.023 | 3.87 | 0.523 | 69.4 % | 0.289 |
 | base + spatial groups | 0.247 ± 0.025 | 3.86 | 0.527 | 69.5 % | 0.293 |
-| all groups | 0.169 ± 0.117 | 4.04 | 0.547 | 69.7 % | 0.257 |
+| all groups | 0.168 ± 0.117 | 4.04 | 0.548 | 69.7 % | 0.257 |
 | all groups - lat/lon | 0.102 ± 0.168 | 4.19 | 0.520 | 69.6 % | 0.195 |
 
 ## Urban-only diagnostic (held-out rows with NLCD impervious_100m ≥ 20 %)
@@ -49,10 +49,10 @@ Same models and folds as above; predictions re-scored on the 27% of rows that ar
 | configuration | model | urban R² | urban median Spearman | urban pairwise acc | Δ pairwise vs base | scenes |
 |---|---|---|---|---|---|---|
 | base | RF | 0.239 | 0.644 | 71.7 % | +0.0 pp | 24 |
-| base + airtemp | RF | -0.089 | 0.612 | 69.4 % | -2.4 pp | 24 |
+| base + airtemp | RF | -0.089 | 0.612 | 69.4 % | -2.3 pp | 24 |
 | base + canopy_hr | RF | 0.237 | 0.645 | 71.8 % | +0.0 pp | 24 |
-| base + landcover | RF | 0.241 | 0.663 | 71.9 % | +0.1 pp | 24 |
-| base + buildings | RF | 0.246 | 0.659 | 72.4 % | +0.6 pp | 24 |
+| base + landcover | RF | 0.242 | 0.663 | 71.9 % | +0.1 pp | 24 |
+| base + buildings | RF | 0.246 | 0.659 | 72.3 % | +0.6 pp | 24 |
 | base + solar | RF | 0.082 | 0.621 | 69.4 % | -2.3 pp | 24 |
 | base + airtemp_x | RF | 0.246 | 0.601 | 71.2 % | -0.5 pp | 24 |
 | base + terrain | RF | 0.256 | 0.644 | 71.8 % | +0.1 pp | 24 |
@@ -72,9 +72,9 @@ Same models and folds as above; predictions re-scored on the 27% of rows that ar
 | base + terrain | Linear | 0.142 | 0.498 | 66.4 % | -0.3 pp | 24 |
 | base + buildings + airtemp_x | Linear | 0.212 | 0.597 | 67.8 % | +1.1 pp | 24 |
 | base + buildings + airtemp_x + terrain | Linear | 0.205 | 0.588 | 67.6 % | +0.9 pp | 24 |
-| base + solar - hour | Linear | 0.139 | 0.519 | 66.7 % | +0.0 pp | 24 |
+| base + solar - hour | Linear | 0.139 | 0.519 | 66.7 % | -0.0 pp | 24 |
 | base + spatial groups | Linear | 0.148 | 0.551 | 67.2 % | +0.5 pp | 24 |
-| all groups | Linear | 0.149 | 0.507 | 67.2 % | +0.4 pp | 24 |
+| all groups | Linear | 0.149 | 0.507 | 67.1 % | +0.4 pp | 24 |
 | all groups - lat/lon | Linear | 0.133 | 0.552 | 67.4 % | +0.7 pp | 24 |
 
 ## Which groups improved strict-split pairwise accuracy (RF, one group added to base)
@@ -82,12 +82,12 @@ Same models and folds as above; predictions re-scored on the 27% of rows that ar
 Exact deltas (pp = percentage points). A gain only counts as an improvement if it is at least 0.2 pp, does not lower strict R², and the group is not leakage-flagged (next section).
 
 - **airtemp**: leakage-flagged (helps the random split, hurts the strict one) — pairwise +0.25 pp, strict R² -0.125, urban-only pairwise -2.35 pp
-- **canopy_hr**: no material change — pairwise +0.02 pp, strict R² -0.002, urban-only pairwise +0.03 pp
-- **landcover**: no material change — pairwise -0.11 pp, strict R² -0.004, urban-only pairwise +0.13 pp
+- **canopy_hr**: no material change — pairwise +0.03 pp, strict R² -0.002, urban-only pairwise +0.03 pp
+- **landcover**: no material change — pairwise -0.10 pp, strict R² -0.004, urban-only pairwise +0.13 pp
 - **buildings**: no material change — pairwise +0.16 pp, strict R² +0.002, urban-only pairwise +0.62 pp
 - **solar**: leakage-flagged (helps the random split, hurts the strict one) — pairwise -0.02 pp, strict R² -0.041, urban-only pairwise -2.30 pp
 - **airtemp_x**: improved — pairwise +0.38 pp, strict R² +0.015, urban-only pairwise -0.54 pp
-- **terrain**: improved — pairwise +3.42 pp, strict R² +0.058, urban-only pairwise +0.12 pp
+- **terrain**: improved — pairwise +3.42 pp, strict R² +0.057, urban-only pairwise +0.11 pp
 
 **Is the best configuration's gain real?** Paired per-scene test of **base + buildings + airtemp_x + terrain** vs base (same held-out pixel pairs for both models): mean +3.59 pp, bootstrap 95 % CI [+2.45, +4.78] pp; better in 49 of 62 scenes. The interval excludes zero.
 

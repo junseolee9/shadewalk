@@ -34,6 +34,23 @@ EXTRA = ["airtemp", "canopy_hr", "landcover", "buildings", "solar"]   # "all gro
 SINGLE = EXTRA + ["airtemp_x", "terrain"]                            # each tested alone on top of base
 
 
+def fingerprint(df, cols, cfg) -> str:
+    """Identity of one ablation cell's inputs: the subsample's values for these columns
+    (plus keys and target) and every setting that changes the result. `--reuse` only
+    keeps a row whose fingerprint still matches, so stale rows are recomputed."""
+    import hashlib
+    import json
+    m = cfg["model"]
+    settings = {k: m.get(k) for k in ("n_estimators", "min_samples_leaf", "max_depth", "max_features",
+                                      "grid_rows", "block_size_deg", "n_folds")}
+    settings["seed"] = cfg["preprocess"]["random_seed"]
+    settings["urban_min_impervious"] = (cfg.get("features") or {}).get("urban_min_impervious", 20)
+    data = pd.util.hash_pandas_object(df[["granule", "date", "lat", "lon", TARGET, *cols]], index=False)
+    h = hashlib.sha1(data.to_numpy().tobytes())
+    h.update(json.dumps(settings, sort_keys=True, default=str).encode())
+    return h.hexdigest()[:16]
+
+
 def configurations():
     """(name, groups, columns dropped)."""
     out = [("base", ["base"], ())]
@@ -287,16 +304,18 @@ def main():
     rows = []
     for name, groups, drop in configurations():
         cols = columns_for(cfg, groups, drop)
+        fp = fingerprint(df, cols, cfg)
         for mname, make in makers.items():
-            if prev is not None:
-                hit = prev[(prev.config == name) & (prev.model == mname) & (prev.features == " ".join(cols))]
+            if prev is not None and "fingerprint" in prev.columns:
+                hit = prev[(prev.config == name) & (prev.model == mname) & (prev.fingerprint == fp)]
                 if len(hit):
                     rows.append(hit.iloc[0].to_dict())
                     continue
             t0 = time.time()
             r = evaluate(make, df, cols, cfg)
             rows.append({"config": name, "model": mname, "n_features": len(cols), **r,
-                         "seconds": round(time.time() - t0, 1), "features": " ".join(cols)})
+                         "seconds": round(time.time() - t0, 1), "features": " ".join(cols),
+                         "fingerprint": fp})
             log.info("  %-22s %-12s strict R2 %.3f | pairwise %.3f | LODO %.3f",
                      name, mname, r["strict_r2_mean"], r["pairwise_acc"], r["lodo_r2_mean"])
     res = pd.DataFrame(rows)

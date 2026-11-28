@@ -32,14 +32,24 @@ def main():
             print(f"  {k:20} -> {p.relative_to(PROJECT_ROOT)}")
 
     src = pd.read_csv(cfg.path("data", "dataset_csv"))
-    out = add_groups(src, cfg, args.groups)
-    assert len(out) == len(src) and out["dlst_c"].equals(src["dlst_c"]), "rows or target changed"
     dst = cfg.path("features", "augmented_csv")
+    # Start from the existing augmented table when it holds the same rows, so adding one
+    # group keeps every other group's columns instead of rebuilding from training.csv.
+    base = src
+    if dst.exists():
+        prev = pd.read_csv(dst)
+        key = ["granule", "lat", "lon", "dlst_c"]
+        if len(prev) == len(src) and prev[key].equals(src[key]):
+            base = prev
+        else:
+            print(f"{dst.name} has different rows from training.csv; rebuilding it from scratch")
+    out = add_groups(base, cfg, args.groups)
+    assert len(out) == len(src) and out["dlst_c"].equals(src["dlst_c"]), "rows or target changed"
     out.to_csv(dst, index=False)
     print(f"Saved {len(out):,} rows (no rows dropped) -> {dst}")
 
     rows = []
-    for g in args.groups:
+    for g in [g for g in GROUP_COLUMNS if all(c in out.columns for c in GROUP_COLUMNS[g])]:
         for c in GROUP_COLUMNS[g]:
             v = out[c]
             rows.append({"group": g, "feature": c, "n": len(v), "nan_rate": round(v.isna().mean(), 4),

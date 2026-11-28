@@ -51,6 +51,14 @@ class Recommender:
             model, features, target = model
         self.model = model
         self.features = list(features) if features else features_for(cfg)
+        # The router computes only lat/lon/hour and the land-cover rasters at query time.
+        # Models using the extra groups (e.g. rf_v2) need those features wired in first.
+        supported = {"lat", "lon", "hour", *landcover.samplers}
+        unsupported = [c for c in self.features if c not in supported]
+        if unsupported:
+            raise ValueError(f"The router cannot compute {unsupported} at query time; use a model "
+                             f"trained on the base groups (models/rf_lst.joblib) or add these features "
+                             f"to Recommender._stats first.")
         # "dlst" predicts the within-scene anomaly. Routes are compared inside one
         # scene, so the anomaly orders them exactly as absolute temperature would.
         self.target = target
