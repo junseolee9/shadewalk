@@ -9,20 +9,31 @@ the shortest route, since night-time safety scoring is future work.
 
 | Step | Code | What it does |
 |---|---|---|
-| 1. Data | `shadewalk/ecostress.py`, `landcover.py`, `dataset.py` | Daytime ECOSTRESS LST pixels (cloud/QC/water masked, K → °C) joined with NLCD canopy % and impervious % |
-| 2. Model | `shadewalk/model.py` | Random Forest regression of LST from `lat, lon, canopy_pct, impervious_pct, hour`; linear-regression baseline; spatial block train/test split; RMSE / MAE / R² |
-| 3. Routes | `shadewalk/routing.py` | openrouteservice `foot-walking` alternative routes (+ optional side-point routes), sampled every 50 m |
-| 4. Rank | `shadewalk/scoring.py`, `recommend.py` | Detour filter (≤ 1.3× shortest), score = a·heat + b·(no shade) + c·distance, keep shortest unless ≥ 1 °C cooler |
+| 1. Data | `shadewalk/ecostress.py`, `landcover.py`, `features.py`, `dataset.py` | Daytime ECOSTRESS LST pixels (cloud / water / QC / `LST_err` / robust-MAD masked, K → °C) joined with NLCD canopy and impervious, plus derived 100 m neighbourhood means, elevation and coast distance |
+| 2. Target | `shadewalk/dataset.py` | Two targets: absolute `lst_c`, and the **within-scene anomaly** `dlst_c = lst_c − scene_mean_c`. The anomaly is what ships — three quarters of the LST variance is between scenes, which a router never compares |
+| 3. Model | `shadewalk/model.py` | Random forest on `lat, lon, canopy_100m, impervious_100m, elevation_m, hour`; linear baseline; four CV designs, of which **spatial + temporal** (unseen blocks *and* unseen dates) is the one reported |
+| 4. Routes | `shadewalk/routing.py` | `foot-walking` alternative routes plus perpendicular side-point routes, de-duplicated at 90 % overlap, capped at `routing.max_candidates`, sampled every 50 m |
+| 5. Rank | `shadewalk/scoring.py`, `recommend.py` | Detour filter (≤ 1.3× shortest), score = a·heat + b·(no shade) + c·distance after min–max normalisation within the candidate set, keep the shortest route unless the best candidate is ≥ 1 °C cooler |
 
-All thresholds and weights live in `config.yaml`.
+All thresholds, weights and the feature list live in `config.yaml`.
 
 ## Setup
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env         # then paste your key into .env (free: https://openrouteservice.org/dev/#/signup)
+cp .env.example .env         # then paste your keys into .env
 ```
+
+Two directions providers are supported, each with its own daily quota:
+
+- `ORS_API_KEY` — openrouteservice (free: https://openrouteservice.org/dev/#/signup).
+  Also the only geocoder, used for place-name lookups and for the venue study.
+- `FREEROUTE_API_KEY` — freeroute.org, used as a second quota. Optional; everything runs
+  on ORS alone with `--provider ors`.
+
+No key is needed for `--offline` runs, for the model experiments, or for the
+observed-LST comparisons, which read the on-disk route cache.
 
 ## Data
 
@@ -35,9 +46,26 @@ data/raw/nlcd/impervious.tif   NLCD Impervious Surface, CONUS or clipped to LA
 ```
 
 - ECOSTRESS: Earthdata Search → `ECO_L2T_LSTE v002`, LA box, summer dates, Day filter.
-  Only the `LST`, `QC`, `cloud`, `water` layers are read; others are ignored.
-- NLCD canopy and impervious: https://www.mrlc.gov/data. Any CRS works; points are reprojected.
-  Clipping to LA first makes sampling much faster.
+  Six layers are read: `LST`, `QC`, `cloud`, `water`, `LST_err` and `height` (the last
+  becomes the elevation mosaic, so no separate DEM download is needed).
+- NLCD canopy and impervious: https://www.mrlc.gov/data. Any CRS works; points are
+  reprojected. Clipping to LA first makes sampling much faster.
+
+Generated artefacts, none of them in git:
+
+```
+data/processed/      derived rasters, training.csv, the pair lists
+data/cache/routes/{provider}/{experiment}/pair_%04d.json    cached directions responses
+models/              rf_lst.joblib, metrics.json
+reports/tables/      every number quoted in the report
+reports/figures/     every figure
+```
+
+The route cache is what makes the evaluations cheap: **a pair already in the cache costs
+no API call**, so re-scoring under a different model, weighting or detour cap is free. The
+cache key is the pair index alone, which is why each sampling design gets its own
+directory — dropping one experiment's pairs into another's folder would replay the wrong
+coordinates.
 
 ## Run
 
@@ -50,11 +78,25 @@ python -m scripts.build_features     # neighbourhood means, coast distance, DEM 
 python -m scripts.build_dataset      # -> data/processed/training.csv + reports/tables/data_funnel.csv
 python -m scripts.train              # -> models/rf_lst.joblib, models/metrics.json
 
-# experiments behind the report
-python -m scripts.experiments        # model x target x split grid -> reports/tables/
-python -m scripts.robustness         # LODO, nested CV, ablation, ranking check
-python -m scripts.evaluate_routes --pairs 100 --sleep 8   # add --offline to re-score the cache
-python -m scripts.make_figures       # -> reports/figures/
+# model experiments (no API key needed)
+python -m scripts.experiments        # target x split x model grid
+python -m scripts.robustness         # leave-one-date-out, nested CV, ablation, ranking check
+python -m scripts.dynamic_features   # do time-of-year and air temperature help? (fetches ERA5 once, then cached)
+python -m scripts.paper_checks       # variance decomposition, correlations, shadow ablation
+
+# route evaluation (first run spends API calls, later runs replay the cache)
+python -m scripts.evaluate_routes --provider freeroute --pairs 60            # canopy-stratified
+python -m scripts.evaluate_routes --provider freeroute --cross --pairs 20    # low <-> high canopy pairs
+python -m scripts.evaluate_routes --provider freeroute --pairs 60 --offline  # re-score, zero calls
+python -m scripts.evaluate_fixed_pairs --provider ors                        # ten USC addresses -> one building
+python -m scripts.venues --origins 2 --addresses 100 --candidates 8          # LA28 venues + sampled origins
+
+# evaluation against the satellite itself (offline: granules + route cache)
+python -m scripts.observed_vs_predicted              # predicted vs observed route rankings
+python -m scripts.date_aware --stage all             # per-date benchmark, ceiling, date-aware variants
+
+python -m scripts.make_figures                 # all figures
+python -m scripts.make_figures --only per_date # just one, without reloading the training table
 
 # ad-hoc recommendation
 python -m scripts.recommend --start "34.0224,-118.2851" --end "34.0522,-118.2437"
@@ -63,9 +105,14 @@ python -m scripts.recommend --start "USC Village" --end "Grand Park Los Angeles"
 python -m pytest -q                  # end-to-end test on synthetic rasters, no API key needed
 ```
 
+`evaluate_routes` flags: `--provider {ors,freeroute}`, `--cross` and `--uniform` select the
+sampling design (each with its own cache directory and pair list), `--offline` forbids API
+calls, `--sleep` sets the delay between calls. A 403/429 aborts the run and keeps the cache
+intact, so re-running the same command after the quota resets resumes where it stopped.
+
 ## Things to verify with the real files
 
 - **QC bits.** `keep_qc_values: [0, 1]` keeps bits 0–1 = best/nominal. Confirm against the ECOSTRESS L2 user guide.
 - **LST units.** v002 tiles are expected as float32 Kelvin; integer-scaled files are handled with the 0.02 scale factor.
-- **ORS alternatives.** Only allowed for 2-point requests; short trips may return just one route. The side-point routes in `via_offsets` add variety.
-- **Hour range.** The model only sees the hours present in the downloaded granules; check the `hour` column in `training.csv`.
+- **Alternatives.** Only allowed for 2-point requests; short trips may return just one route. The side-point routes in `via_offsets` add variety, at one API call per offset.
+- **Hour range, and the date/hour confound.** The model only sees the hours present in the downloaded granules, and in this dataset each date carries exactly one overpass — so `hour` behaves partly as a scene identifier. `scripts/date_aware.py` measures what that costs.
