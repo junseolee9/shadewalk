@@ -17,8 +17,37 @@ TARGET = "lst_c"
 
 
 def features_for(cfg: Config) -> list:
-    """Feature columns for this run. Configurable so ablations do not need code edits."""
-    return list((cfg.get("features") or {}).get("columns") or FEATURES)
+    """Feature columns for this run. Configurable so ablations do not need code edits.
+
+    `features.columns` is the base set; `features.groups` adds the extra groups defined in
+    shadewalk.feature_groups (which only ever *adds* columns to the same rows).
+    """
+    f = cfg.get("features") or {}
+    if not f.get("columns"):
+        return list(FEATURES)
+    from .feature_groups import columns_for
+    return columns_for(cfg)
+
+
+def table_path(cfg: Config):
+    """training.csv for the base columns; the augmented table once any extra group is on."""
+    groups = (cfg.get("features") or {}).get("groups") or ["base"]
+    if any(g != "base" for g in groups):
+        return cfg.path("features", "augmented_csv")
+    return cfg.path("data", "dataset_csv")
+
+
+def load_table(cfg: Config) -> pd.DataFrame:
+    """The training table for the configured feature groups, with a clear error if the
+    group columns have not been added yet (python -m scripts.add_features)."""
+    path = table_path(cfg)
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found. Run: python -m scripts.add_features")
+    df = pd.read_csv(path)
+    missing = [c for c in features_for(cfg) if c not in df.columns]
+    if missing:
+        raise KeyError(f"{path.name} lacks {missing}. Run: python -m scripts.add_features")
+    return df
 
 
 def is_daytime(hour: float, cfg: Config) -> bool:

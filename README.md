@@ -110,6 +110,33 @@ sampling design (each with its own cache directory and pair list), `--offline` f
 calls, `--sleep` sets the delay between calls. A 403/429 aborts the run and keeps the cache
 intact, so re-running the same command after the quota resets resumes where it stopped.
 
+### Extra feature groups (branch `feature/more-features`)
+
+Groups are toggled with `features.groups` in `config.yaml` (`base`, `airtemp`, `canopy_hr`,
+`landcover`, `buildings`, `solar`); every column is a function of lon/lat/overpass time plus
+static rasters or weather, never of LST. Columns are joined onto `training.csv`, so rows,
+target, split and seeds are unchanged.
+
+```bash
+python -m scripts.fetch_layers lariac      # LA County 2024 canopy + 2017 land cover -> 10 m (~1.5 h, resumable)
+python -m scripts.fetch_layers buildings   # LA County 2020 building outlines -> 10 m (~5 min)
+python -m scripts.fetch_layers openmeteo   # ERA5 hourly weather, cached in data/cache/openmeteo
+python -m scripts.add_features --build-rasters   # -> data/processed/training_features.csv, results/feature_stats.csv
+python -m scripts.feature_ablation         # -> results/feature_ablation.{csv,md}  (--reuse keeps finished rows)
+python -m scripts.train --groups base buildings airtemp_x terrain --v2   # -> models/rf_v2.joblib, models/metrics_v2.json
+```
+
+Result (`results/feature_ablation.md`): raw weather and sun position leak scene identity and
+hurt the strict split; the new spatial groups alone are within noise. The `airtemp_x`
+interactions (canopy / impervious x air temperature and shortwave radiation) are the first
+real gain: base + buildings + airtemp_x raises strict R2 0.317 -> 0.334 and pairwise accuracy
++0.46 pp (paired 95 % CI +0.11 to +0.81 pp), with no rise in random-split R2. The `terrain`
+group (sun incidence on the 70 m slope at the overpass, plus slope / aspect / topographic
+position) is the largest gain: base + buildings + airtemp_x + terrain reaches strict R2 0.386
+and pairwise accuracy 74.9 % (+3.6 pp, 95 % CI +2.5 to +4.8). Both gains come from outside the
+city; urban-only ranking is unchanged. At routing time the weather inputs would come from
+Open-Meteo's forecast endpoint (not yet wired in).
+
 ## Things to verify with the real files
 
 - **QC bits.** `keep_qc_values: [0, 1]` keeps bits 0–1 = best/nominal. Confirm against the ECOSTRESS L2 user guide.

@@ -19,6 +19,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupKFold, KFold
@@ -82,9 +84,15 @@ def model_factories(cfg: Config) -> dict:
     """Name -> zero-arg constructor. Kept small so a run finishes in minutes."""
     seed = cfg["preprocess"]["random_seed"]
     m = cfg["model"]
+    # The LA County feature groups are NaN outside the county. Trees take NaN as is; the
+    # linear models get median imputation plus a missing-indicator column. On NaN-free
+    # columns (the base set) the imputer is a no-op, so base results are unchanged.
+    def imputed(est):
+        return make_pipeline(SimpleImputer(strategy="median", add_indicator=True), est)
+
     return {
-        "Linear": lambda: LinearRegression(),
-        "Ridge": lambda: Ridge(alpha=1.0, random_state=None),
+        "Linear": lambda: imputed(LinearRegression()),
+        "Ridge": lambda: imputed(Ridge(alpha=1.0, random_state=None)),
         "DecisionTree": lambda: DecisionTreeRegressor(
             max_depth=m.get("dt_max_depth", 12), min_samples_leaf=20, random_state=seed),
         "RandomForest": lambda: RandomForestRegressor(
