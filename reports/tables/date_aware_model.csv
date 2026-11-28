@@ -1,0 +1,6 @@
+variant,n_features,dates,r2_mean,r2_median,r2_sd,r2_min,r2_max,rmse_c
+1 static baseline,6,18,0.4082,0.4367,0.2862,-0.1489,0.8041,3.214
+2 + scene covariates,12,18,0.4092,0.4199,0.2471,-0.1859,0.7248,3.246
+3 + interactions,17,18,0.408,0.4188,0.2439,-0.2036,0.7062,3.257
+4 pattern x amplitude,6,18,0.4294,0.4359,0.2578,-0.113,0.8058,3.171
+5 control: shuffled covariates,17,18,0.355,0.4091,0.2692,-0.2168,0.7711,3.378

@@ -1,0 +1,31 @@
+pair,name,mean_canopy_100m,straight_km,hour,n_candidates,shortest_m,chosen_m,detour_pct,mean_drop_c,peak_drop_c,shade_gain_pct,changed
+0,The Lorenzo,0.0,1.64,10,5,2148,2148,0.0,0.0,0.0,0.0,False
+0,The Lorenzo,0.0,1.64,13,5,2148,2148,0.0,0.0,0.0,0.0,False
+0,The Lorenzo,0.0,1.64,16,5,2148,2148,0.0,0.0,0.0,0.0,False
+1,University Gateway,0.0,0.832,10,5,1123,1123,0.0,0.0,0.0,0.0,False
+1,University Gateway,0.0,0.832,13,5,1123,1123,0.0,0.0,0.0,0.0,False
+1,University Gateway,0.0,0.832,16,5,1123,1123,0.0,0.0,0.0,0.0,False
+2,Icon Plaza,0.0,0.661,10,5,777,777,0.0,0.0,0.0,0.0,False
+2,Icon Plaza,0.0,0.661,13,5,777,777,0.0,0.0,0.0,0.0,False
+2,Icon Plaza,0.0,0.661,16,5,777,777,0.0,0.0,0.0,0.0,False
+3,West 27th Place,1.51,1.254,10,5,1681,1681,0.0,0.0,0.0,0.0,False
+3,West 27th Place,1.51,1.254,13,5,1681,1681,0.0,0.0,0.0,0.0,False
+3,West 27th Place,1.51,1.254,16,5,1681,1681,0.0,0.0,0.0,0.0,False
+4,The Shrine Collection,0.0,0.868,10,5,1140,1140,0.0,0.0,0.0,0.0,False
+4,The Shrine Collection,0.0,0.868,13,5,1140,1140,0.0,0.0,0.0,0.0,False
+4,The Shrine Collection,0.0,0.868,16,5,1140,1140,0.0,0.0,0.0,0.0,False
+5,Element by Stuho,4.06,1.246,10,5,1451,1451,0.0,0.0,0.0,0.0,False
+5,Element by Stuho,4.06,1.246,13,5,1451,1451,0.0,0.0,0.0,0.0,False
+5,Element by Stuho,4.06,1.246,16,5,1451,1451,0.0,0.0,0.0,0.0,False
+6,Hub LA Coliseum,2.88,0.835,10,5,1052,1052,0.0,0.0,0.0,0.0,False
+6,Hub LA Coliseum,2.88,0.835,13,5,1052,1052,0.0,0.0,0.0,0.0,False
+6,Hub LA Coliseum,2.88,0.835,16,5,1052,1052,0.0,0.0,0.0,0.0,False
+7,Hub LA Figueroa,1.31,1.214,10,5,1619,1619,0.0,0.0,0.0,0.0,False
+7,Hub LA Figueroa,1.31,1.214,13,5,1619,1619,0.0,0.0,0.0,0.0,False
+7,Hub LA Figueroa,1.31,1.214,16,5,1619,1619,0.0,0.0,0.0,0.0,False
+8,Tuscany Apartments,2.16,0.738,10,5,927,927,0.0,0.0,0.0,0.0,False
+8,Tuscany Apartments,2.16,0.738,13,5,927,927,0.0,0.0,0.0,0.0,False
+8,Tuscany Apartments,2.16,0.738,16,5,927,927,0.0,0.0,0.0,0.0,False
+9,The 505,0.0,1.011,10,5,1351,1351,0.0,0.0,0.0,0.0,False
+9,The 505,0.0,1.011,13,5,1351,1351,0.0,0.0,0.0,0.0,False
+9,The 505,0.0,1.011,16,5,1351,1351,0.0,0.0,0.0,0.0,False

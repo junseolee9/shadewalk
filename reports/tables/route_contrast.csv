@@ -1,0 +1,5 @@
+group,pair_hours,contrast_pp,available_c,eligible_available_c,changed_share
+within-stratum,180.0,3.55,0.436,0.153,0.017
+cross,60.0,20.65,0.582,0.258,0.05
+"corr(contrast, available) [both groups]",,,0.181,0.1,
+"corr(canopy level, available) [both groups]",,,0.2,-0.076,

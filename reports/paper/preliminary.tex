@@ -1,0 +1,759 @@
+% ShadeWalk LA - CSCI 461 preliminary report.
+% Section numbering follows the assignment: [1] Introduction, [2] Related Work,
+% [3] Data, [4] First Empirical Results, [5] Remaining Parts, [6] Conclusion (outlined
+% here, to be completed in the final report).
+% The longer draft with the full stratified route evaluation and every robustness
+% experiment is reports/paper/main.tex, which is what we intend to submit as the final.
+\documentclass[10pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{url}
+\usepackage[numbers,square,sort&compress]{natbib}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{siunitx}
+\sisetup{detect-weight=true}
+
+\graphicspath{{../figures/}}
+
+\title{\textbf{ShadeWalk LA: Recommending Cooler Pedestrian Routes\\
+from Satellite Land Surface Temperature}\\[0.4em]
+\large Preliminary Report}
+
+\author{
+  \begin{tabular}{c@{\hspace{4em}}c}
+    \textbf{Ethan Chiu}     & \textbf{Junseo Lee} \\
+    \texttt{chiuetha@usc.edu} & \texttt{junseole@usc.edu}    \\[1.5em]
+    \textbf{Nathan Nguyen}     & \textbf{Sinchana Nama}    \\
+    \texttt{nathann3@usc.edu}   & \texttt{snama@usc.edu}
+  \end{tabular}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Extreme heat is the deadliest weather hazard in the United States, and in a car-centric
+city such as Los Angeles those most exposed are the people who walk --- yet every
+navigation app optimises distance alone. We ask whether free satellite and land-cover data
+suffice to recommend a measurably cooler walking route. Fusing ECOSTRESS land surface
+temperature (LST) with NLCD canopy and impervious rasters into a \num{243468}-row table
+over 62 satellite scenes, we find first that the prediction target and the validation
+design decide the answer: predicting \emph{absolute} LST scores $R^2 = 0.87$ under a random
+split but collapses to roughly zero once held-out \emph{dates} are introduced, so we
+re-pose the task as the \emph{within-scene anomaly} $\Delta$LST, which is what a router
+actually compares, and obtain a modest but stable model ($R^2 = 0.348 \pm 0.013$ under a
+joint spatial-and-temporal split) that picks the cooler of two locations in an unseen scene
+\SI{72.7}{\percent} of the time. Our first end-to-end experiment routes ten named
+student-housing addresses near USC to a single campus building at three times of day. The
+model ranks the five candidate routes per trip sensibly --- a cooler alternative exists for
+\SI{70}{\percent} of the 30 trip--hours --- but the best one is worth only
+\SI{0.14}{\celsius} at the median and \SI{0.82}{\celsius} at most, so our
+\SI{1}{\celsius} minimum-cooling rule never fires and the system recommends the shortest
+path every time. Relaxing that rule to \SI{0.25}{\celsius} would reroute
+\SI{30}{\percent} of trip--hours for a \SI{17}{\percent} detour. We read this as a
+statement about the detection limit of \SI{70}{\metre} satellite temperature in dense,
+uniformly paved blocks rather than about whether Los Angeles has shade to offer, and
+Section~\ref{sec:remaining} lists the experiments that will decide between those readings.
+\end{abstract}
+
+%====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Motivation}
+Heat is, in most years, the deadliest weather hazard in the United States, ahead of
+hurricanes, floods and tornadoes \citep{nws_hazstat}, and the hazard is not evenly
+distributed within a city. Dense, paved, treeless blocks store solar energy and release it
+slowly --- the urban heat island effect --- so surface temperatures inside one city differ
+enormously at the same instant: in our own data (Section~\ref{sec:data}) the median
+satellite scene spans \SI{24.2}{\celsius} between its coolest and hottest pixel. That
+spread is not socially neutral either. Across 108 US urban areas
+\citet{hoffman2020redlining} found formerly redlined neighbourhoods on average
+\SI{2.6}{\celsius} hotter, and up to \SI{7}{\celsius} hotter in individual cities, so the
+hottest streets fall disproportionately in lower-income neighbourhoods whose residents are
+least likely to own a car.
+
+Pedestrians bear this most directly. Someone walking \SI{2}{\kilo\metre} to a bus stop at
+2~pm in July controls nothing about the surfaces they cross except the route --- and that
+choice is currently made for them by software optimising distance alone.
+
+Three UN Sustainable Development Goals name this problem: \textbf{Goal~3} (good health ---
+heat stress and heat stroke are direct, preventable harms), \textbf{Goal~11} (sustainable
+cities --- walkability collapses when walking is unpleasant or dangerous, pushing people
+back into cars) and \textbf{Goal~13} (climate action --- heat waves are intensifying, so
+adaptation is needed alongside mitigation). We address Goals~3 and~11: given that the heat
+already exists, we try to help people move through the city with less exposure to it.
+
+\subsection{Problem statement}
+Given an origin $s$, a destination $d$ in Los Angeles and the local time $t$, recommend a
+walking route $r$ from a set of candidates $R(s,d)$ that trades predicted thermal exposure
+against detour length. Concretely, for each candidate we predict a surface temperature
+profile along the path from land cover, terrain and time of day; we discard candidates
+longer than $\tau$ times the shortest route; and among the rest we minimise a weighted
+combination of mean predicted temperature, lack of tree canopy and distance. The
+recommendation falls back to the shortest route unless the predicted cooling exceeds a
+minimum threshold, so the system never trades a real detour for a negligible thermal gain.
+
+This decomposes into two machine-learning subproblems and one decision problem: (i) a
+\emph{supervised regression} task --- predict surface temperature at a point from free
+raster features (Section~\ref{sec:task}); (ii) an \emph{evaluation-design} question --- what
+validation protocol gives an honest estimate of (i) for repeat satellite imagery
+(Section~\ref{sec:splits}); and (iii) a \emph{scoring and selection} step that turns
+per-point predictions into one recommended route (Section~\ref{sec:usc}).
+
+\subsection{High-level outline of goals and approaches}
+We fuse data from two public sources --- ECOSTRESS thermal imagery and the National Land
+Cover Database --- and derive five further variables from them, cleaning the result with a
+sequence of quality filters reported stage by stage. We then explore the fused table with
+distributions, scatter plots, a correlation matrix and a variance decomposition; that last
+diagnostic drove the central design decision of this report, namely \emph{which quantity to
+predict}. We establish a linear-regression baseline and compare it against regularised
+linear, decision tree, random forest and gradient boosting models, under two prediction
+targets and two cross-validation designs. Finally we run the complete router end to end on
+a fixed, legible set of trips --- ten USC-adjacent residences to one campus building --- and
+compare it against a shortest-path baseline.
+
+%====================================================================
+\section{Related Work / Background}
+\label{sec:related}
+
+\paragraph{Satellite estimation of urban surface temperature.}
+Urban heat islands are usually mapped from Landsat~8 TIRS (\SI{100}{\metre},
+\SI{16}{\day} revisit). ECOSTRESS \citep{fisher2020ecostress} suits us better: its
+non-sun-synchronous orbit samples different times of day, which Landsat --- always crossing
+near 10:30~am local --- cannot. Its Level-2 LST product validates against ground stations
+at RMSE \SI{1.07}{\kelvin} \citep{hulley2021validation}, well inside our tolerance.
+
+\paragraph{Predicting urban temperature from land cover with machine learning.}
+This is the methodology we adopt, and it has precedent. \citet{voelkel2017uhi} model
+within-city temperature in Portland, Oregon from land-cover and remotely sensed predictors
+using random forests, and report that tree canopy and impervious fraction dominate the
+fitted model --- the same two variables that dominate ours (Section~\ref{sec:task}). Their
+work also motivates our caution about reported accuracy: a model fitted and validated on
+one city's observations can be driven by spatial structure rather than by the physical
+predictors, which is exactly the failure mode our evaluation design is built to expose.
+Prior work generally reports a negative association between vegetation and LST and a
+positive association with impervious fraction; our correlations
+(Section~\ref{sec:data-stats}) reproduce both.
+
+\paragraph{Thermally aware routing.}
+\citet{buo2026coolroutes} build \emph{Cool Routes} for the Arizona State University campus
+in Tempe: mean radiant temperature (MRT) forecast at \SI{1}{\metre} with the SOLWEIG
+radiation model from building and tree data plus hourly meteorology, used as edge impedance
+in Dijkstra's algorithm. Over 500 origin--destination pairs on 12 clear days they reroute in
+more than \SI{70}{\percent} of cases, cutting average MRT by up to \SI{3.8}{\celsius} for
+detours under \SI{3}{\percent}, validated against the MaRTy mobile platform ($d = 0.73$).
+\citet{wolf2025coolwalks} instead analyse the network: from building footprints and heights
+--- \emph{building} shade only, no trees --- they define a CoolWalkability metric for
+Manhattan, Barcelona and Valencia, and show analytically that a regular grid of constant
+building height offers a shade-seeking pedestrian \emph{no} benefit over the shortest path,
+with shade opportunity otherwise forming spatial clusters.
+
+Both are more physically faithful than ours, and both need inputs --- building heights, tree
+inventories, hourly meteorology, a radiation model --- available for few places; Cool Routes
+covers one campus. We sit at the other end of the cost spectrum: two public global rasters
+and a free routing API, no 3D city model. This also sets expectations, since MRT at
+\SI{1}{\metre} resolves the shadow on a specific sidewalk and \SI{70}{\metre} LST cannot
+(Section~\ref{sec:usc}).
+
+\paragraph{Evaluation of spatially structured models.}
+\citet{roberts2017crossvalidation} argue for block cross-validation wherever a dependence
+structure exists, and \citet{ploton2020spatial} show that ignoring spatial autocorrelation
+moved the reported $R^2$ of a continental biomass model between $0.14$ and $0.53$ on
+validation design alone. Our results (Section~\ref{sec:task}) extend the warning to a second
+axis: for \emph{repeat} satellite imagery the temporal dimension leaks at least as badly,
+since spatial blocking alone left our $R^2$ at $0.865$ while holding out dates revealed it
+to be near zero. Spatial blocking is necessary but not sufficient.
+
+To our knowledge no prior work recommends pedestrian routes in Los Angeles from ECOSTRESS
+LST, and we have not seen the absolute-versus-anomaly target distinction made explicit in
+this literature, although in our setting it changes the reported $R^2$ by almost a full unit.
+
+%====================================================================
+\section{Data}
+\label{sec:data}
+
+\subsection{Sources and raw data size}
+
+\paragraph{ECOSTRESS land surface temperature.}
+ECOSTRESS (ECOsystem Spaceborne Thermal Radiometer Experiment on Space Station)
+\citep{fisher2020ecostress} produces the \texttt{ECO\_L2T\_LSTE} v002 product
+\citep{hook2022lste}: gridded LST at \SI{70}{\metre} resolution, delivered as one GeoTIFF
+per layer per granule. We downloaded every granule intersecting the Los Angeles bounding box
+($\text{lon} \in [-118.63, -117.56]$, $\text{lat} \in [33.88, 34.40]$) for June--August
+2026: \textbf{131 granules} across four MGRS tiles (11SLT, 11SLU, 11SMT, 11SMU), each with
+eight layers --- \textbf{\num{1048} GeoTIFFs, \SI{1.4}{\giga\byte}} on disk.
+
+We use five of the eight layers: \texttt{LST} (float32 Kelvin, converted to \si{\celsius});
+\texttt{QC}, keeping only pixels whose two lowest bits are 0 (best) or 1 (nominal);
+\texttt{cloud} and \texttt{water}, both of which must be zero; and \texttt{LST\_err}, the
+per-pixel retrieval uncertainty, since thin cloud escaping the cloud mask shows up here as
+elevated error (we discard $\texttt{LST\_err} > \SI{2.0}{\kelvin}$). A sixth layer,
+\texttt{height}, carries terrain elevation, which we exploit to obtain a digital elevation
+model with no extra download.
+
+\paragraph{National Land Cover Database.}
+NLCD \citep{dewitz2023nlcd} provides \SI{30}{\metre} rasters for the contiguous United
+States. We use \textbf{Tree Canopy Cover} and \textbf{Percent Developed Imperviousness},
+both \SIrange{0}{100}{\percent}. The imperviousness raster ships as a single
+\SI{997}{\mega\byte} CONUS file; we clip it once to the Los Angeles box with a \ang{0.05}
+margin, reducing it to \SI{4.3}{\mega\byte} and leaving the original untouched. Both rasters
+are in CONUS Albers projection and are reprojected on the fly when sampled at a
+longitude/latitude pair.
+
+\subsection{Preprocessing: fusion, filtering, imputation}
+\label{sec:fusion}
+
+\paragraph{Temporal alignment.}
+Filename timestamps are UTC; we convert to America/Los\_Angeles and keep only granules whose
+local overpass falls in $[8, 19)$ hours, since the night-time regime is governed by
+different physics that our application does not model. \texttt{hour} is then recorded as a
+decimal local hour.
+
+\paragraph{Derived variables.}
+Five variables are computed from the two sources. \texttt{canopy\_100m} and
+\texttt{impervious\_100m} are the mean of the corresponding raster over a square window of
+radius \SI{100}{\metre} ($7 \times 7$ pixels), nodata excluded from both numerator and
+denominator; the motivation is physical --- what cools a walking person is the tree cover of
+the surrounding block, not the single \SI{30}{\metre} cell underfoot.
+\texttt{elevation\_m} mosaics the ECOSTRESS \texttt{height} layers over the four tiles,
+using the per-pixel maximum to fill nodata gaps, which is valid because terrain does not
+change between overpasses. \texttt{dist\_coast\_km} is distance to the Pacific: NLCD covers
+land only, so the large connected nodata region west of the city \emph{is} the ocean, and we
+distance-transform from its largest connected component --- again avoiding an external
+download.
+
+\paragraph{Cloud filtering.}
+An initial pass left residual cloud contamination, visible as physically implausible cold
+pixels for a Los Angeles summer, so we added two filters: (i) a \emph{granule-level} rule
+discarding any scene in which fewer than \SI{30}{\percent} of the pixels inside the Los
+Angeles box survive masking, and (ii) a \emph{within-scene} robust outlier cut removing
+pixels more than $4\times$ the median absolute deviation from the scene median. After these
+the coldest pixel is \SI{9.59}{\celsius} and the coldest scene mean \SI{12.0}{\celsius},
+both plausible for a marine-influenced morning overpass. The cost is real: of the 107
+daytime granules, 83 retain at least one valid pixel and span 23 local dates, but only 62
+clear the valid-fraction rule, leaving the 18 dates we train on.
+
+\paragraph{Fusion and missing values.}
+We sample up to 4000 surviving pixels per granule to keep the table at a workable size, then
+join each sampled pixel to the land-cover rasters by reprojecting its coordinates.
+\textbf{We do not impute.} A sampled pixel whose canopy or imperviousness lookup returns
+nodata --- coastline, water bodies, the edges of the NLCD coverage --- is dropped outright,
+which costs \num{4532} of \num{248000} rows (\SI{1.8}{\percent}); imputing land cover at
+such a point would invent precisely the predictor the model is supposed to read. After the
+join the table has no missing values in any feature or target column.
+
+\begin{table}[H]
+\centering
+\caption{Data funnel. Pixel counts are summed over all daytime granules
+(\texttt{data\_funnel.csv}).}
+\label{tab:funnel}
+\small
+\begin{tabular}{lrl}
+\toprule
+Stage & Count & Criterion \\
+\midrule
+Granules downloaded                  & 131 & LA bounding box, Jun--Aug 2026 \\
+Granules in daytime window           & 107 & 8--19\,h local \\
+Granules after valid-fraction filter & 62  & $\geq \SI{30}{\percent}$ of LA-box pixels valid \\
+Granules used                        & 62  & $\geq 200$ sampled pixels \\
+\midrule
+Pixels inside LA box        & 37{,}054{,}611 & before any masking \\
+After LST range check       & 23{,}367{,}415 & $-10$ to \SI{75}{\celsius} \\
+After cloud mask            & 23{,}367{,}415 & \texttt{cloud} $= 0$ \\
+After water mask            & 22{,}577{,}664 & \texttt{water} $= 0$ \\
+After QC mask               & 22{,}577{,}664 & QC bits 0--1 $\in \{0,1\}$ \\
+After \texttt{LST\_err} cut & 20{,}119{,}183 & $\leq \SI{2.0}{\kelvin}$ \\
+After robust MAD cut        & 20{,}024{,}828 & $4 \times$ MAD from scene median \\
+\midrule
+Rows sampled                   & 248{,}000 & $\leq 4000$ per granule \\
+Rows after land-cover join     & 243{,}468 & all features present, no imputation \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Statistics of the processed dataset}
+\label{sec:data-stats}
+
+The fused dataset has \textbf{\num{243468} rows} over \textbf{62 granules} and \textbf{18
+distinct local dates}. The task is regression, so there is no class balance to report;
+Table~\ref{tab:stats} instead gives the distribution of both candidate targets and of every
+computed feature, together with each feature's correlation with the two targets.
+
+\begin{table}[H]
+\centering
+\caption{Processed dataset: targets and features. $r$ columns are Pearson correlations with
+absolute LST and with the within-scene anomaly $\Delta$LST. The first block is the shipped
+six-variable feature set; the second block was computed and then dropped
+(Section~\ref{sec:task}). Regenerated by \texttt{paper\_checks.py}.}
+\label{tab:stats}
+\small
+\begin{tabular}{llrrrrrr}
+\toprule
+Variable & Source & Mean & SD & Min & Max & $r$ with LST & $r$ with $\Delta$LST \\
+\midrule
+\multicolumn{8}{l}{\emph{Targets}} \\
+\texttt{lst\_c} (\si{\celsius})   & ECOSTRESS & 36.22 & 8.84 & 9.59 & 60.23 & --- & --- \\
+\texttt{dlst\_c} (\si{\celsius})  & derived   & 0.00  & 4.41 & $-20.66$ & 19.08 & --- & --- \\
+\midrule
+\multicolumn{8}{l}{\emph{Shipped feature set (six variables)}} \\
+\texttt{canopy\_100m} (\%)      & NLCD      & 15.02 & 11.86 & 0.00 & 76.96 & $-0.257$ & $-0.487$ \\
+\texttt{impervious\_100m} (\%)  & NLCD      & 16.24 & 26.03 & 0.00 & 96.35 & $+0.187$ & $+0.332$ \\
+\texttt{elevation\_m} (\si{\metre}) & ECOSTRESS & 955.1 & 691.4 & 0.0 & 3027.0 & $-0.086$ & $-0.167$ \\
+\texttt{lat} (\si{\degree})     & ECOSTRESS & 34.243 & 0.130 & 33.881 & 34.402 & $-0.003$ & $-0.058$ \\
+\texttt{lon} (\si{\degree})     & ECOSTRESS & $-118.053$ & 0.296 & $-118.630$ & $-117.558$ & $-0.012$ & $+0.004$ \\
+\texttt{hour} (local h)         & ECOSTRESS & 13.25 & 3.21 & 8.88 & 18.88 & $+0.050$ & $0.000$ \\
+\midrule
+\multicolumn{8}{l}{\emph{Computed, then dropped}} \\
+\texttt{canopy\_pct} (\%)       & NLCD      & 15.03 & 14.85 & 0.00 & 85.00 & $-0.211$ & $-0.401$ \\
+\texttt{impervious\_pct} (\%)   & NLCD      & 16.25 & 27.10 & 0.00 & 100.00 & $+0.181$ & $+0.322$ \\
+\texttt{dist\_coast\_km}        & NLCD      & 57.43 & 20.10 & 5.97 & 101.38 & $+0.000$ & $+0.004$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two observations from Table~\ref{tab:stats} shaped the rest of the work. First, every
+land-cover correlation roughly \emph{doubles} when measured against the anomaly rather than
+against absolute LST ($-0.257 \to -0.487$ for neighbourhood canopy), which is the first
+quantitative hint that absolute LST is dominated by something other than land cover.
+Second, the \emph{neighbourhood-averaged} canopy variable is a markedly stronger correlate
+than the raw pixel value ($-0.487$ against $-0.401$), confirming the physical intuition
+behind the derived feature.
+
+\subsection{Exploratory analysis}
+\label{sec:eda}
+
+\paragraph{One scene, three views.}
+Figure~\ref{fig:scene} shows the largest single granule as observed LST, neighbourhood
+canopy and the within-scene anomaly. The absolute map is dominated by a smooth basin-scale
+gradient; the canopy map and the anomaly map visibly share structure, which is the signal we
+are trying to learn.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{scene_maps.png}
+\caption{A single ECOSTRESS scene: observed LST (left), neighbourhood tree canopy (centre)
+and the within-scene anomaly $\Delta$LST (right). Each point is one sampled
+\SI{70}{\metre} pixel.}
+\label{fig:scene}
+\end{figure}
+
+\paragraph{Distributions and the variance decomposition.}
+Absolute LST is broad and multi-modal, reflecting scenes recorded at different times and
+under different synoptic conditions; granule means span \SIrange{12.0}{48.2}{\celsius}
+across our 62 scenes. The within-scene anomaly, by contrast, is unimodal and roughly
+symmetric with a standard deviation of \SI{4.41}{\celsius}. Decomposing the total variance
+of the LST column into between-scene and within-scene components
+(Figure~\ref{fig:variance}) explains why: \textbf{\SI{75.1}{\percent} of the variance is
+between scenes} --- i.e.\ it is explained by \emph{which day the satellite flew over}, not
+by where in the city the pixel is. Only \SI{24.9}{\percent} is the spatial structure within
+a single snapshot.
+
+This matters because our application never compares across scenes. A pedestrian choosing
+between two routes at 2~pm on a given day is asking a purely within-scene question. A model
+that captures the between-scene component beautifully and the within-scene component poorly
+would report excellent aggregate metrics while being useless for routing.
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.46\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{variance_decomposition.png}
+\end{minipage}\hfill
+\begin{minipage}{0.50\textwidth}
+  \centering
+  \includegraphics[width=\textwidth]{correlation_matrix.png}
+\end{minipage}
+\caption{Left: variance decomposition of land surface temperature --- three quarters of the
+variance is between satellite overpasses, and only the remaining quarter is the spatial
+signal route recommendation depends on. Right: feature correlation matrix. Each land-cover
+variable is strongly correlated with its neighbourhood-averaged counterpart, as expected
+since they measure the same quantity at two scales.}
+\label{fig:variance}
+\end{figure}
+
+\paragraph{Land cover against temperature.}
+Figure~\ref{fig:landcover} plots canopy and impervious fraction against absolute LST and
+against the anomaly. Against absolute LST the relationship is visually weak, swamped by
+scene-to-scene variation; against the anomaly a clean monotone relationship emerges, with
+zero to \SI{60}{\percent} neighbourhood canopy worth roughly \SI{8}{\celsius} of local
+cooling (binned means: \SI{+2.4}{\celsius} at \SIrange{0}{5}{\percent} canopy against
+\SI{-5.6}{\celsius} at \SIrange{50}{60}{\percent}). Raw feature scales differ by orders of
+magnitude, so features are standardised for the linear models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{landcover_vs_lst.png}
+\caption{Neighbourhood canopy and impervious fraction against absolute LST (top) and against
+the within-scene anomaly (bottom). Black lines are binned means.}
+\label{fig:landcover}
+\end{figure}
+
+%====================================================================
+\section{First Empirical Results}
+\label{sec:task}
+
+This section states the learning task, the baseline and comparison models, the validation
+designs, and the results obtained so far --- including one complete end-to-end run of the
+router (Section~\ref{sec:usc}). In the final report this becomes the
+\emph{Task + Approach + Results} section.
+
+\subsection{Task definition: inputs, labels, two candidate targets}
+
+The task is \textbf{supervised regression} on pixel-level data. The input is the six-to-nine
+dimensional feature vector of Table~\ref{tab:stats} --- neighbourhood and raw canopy and
+imperviousness, elevation, distance to coast, latitude, longitude and local hour --- all
+numeric. The label is temperature, and we train every model under two definitions of it:
+\begin{align}
+  \text{\texttt{lst}:}  \quad & y_i = \text{LST}_i \\
+  \text{\texttt{dlst}:} \quad & y_i = \Delta\text{LST}_i = \text{LST}_i - \frac{1}{|G(i)|}\sum_{j \in G(i)} \text{LST}_j
+\end{align}
+where $G(i)$ is the set of pixels belonging to the same granule as pixel $i$. The second
+target removes the scene-level offset, leaving exactly the spatial signal that routing uses.
+Because route comparison is relative --- we only ever ask which of several simultaneous paths
+is cooler --- predicting the anomaly loses no information the application needs. The
+downstream routing task (Section~\ref{sec:usc}) consumes the fitted model directly: it
+queries it at \SI{50}{\metre} intervals along each candidate path.
+
+\subsection{Approach: baseline, models, and two validation designs}
+\label{sec:splits}
+
+Our \textbf{baseline is ordinary least squares} on the standardised features, which is the
+natural reference point and what comparable prior reports in this course used. Against it we
+compare ridge regression, a decision tree, a random forest \citep{breiman2001randomforests}
+and histogram-based gradient boosting, whose binned construction follows
+\citet{ke2017lightgbm}; all are scikit-learn implementations
+\citep{pedregosa2011scikitlearn}. Ensemble hyperparameters come from a small grid searched
+inside the training folds (forest: \texttt{max\_depth} $\in \{10, 20, \text{None}\}$,
+\texttt{min\_samples\_leaf} $\in \{5, 50\}$; boosting: \texttt{learning\_rate} $\in \{0.05,
+0.1\}$, \texttt{max\_depth} $\in \{4, 8\}$), run on a granule-stratified subsample of
+\num{60000} rows; the shipped model is then refit on the full table.
+
+Models are scored under two three-fold designs. \textbf{Random} is plain $K$-fold --- the
+naive reference. \textbf{Strict (spatial\,$+$\,temporal)} partitions \ang{0.05}
+($\approx$\SI{5}{\kilo\metre}) spatial blocks and calendar dates into folds independently: a
+test row must lie in an unseen block \emph{and} fall on an unseen date, a training row in
+neither, and rows meeting only one condition are dropped from that fold. The strict design
+corresponds to real deployment --- the system is asked about streets it has not seen, on a
+day it has not seen. (The full report also reports spatial-only and temporal-only splits;
+the two shown here bracket them.)
+
+\subsection{Result 1: the target and the split decide the answer}
+
+Table~\ref{tab:split} is the central result so far. Predicting absolute LST on a random
+split gives $R^2 = 0.875$, and blocking in space barely changes it ($0.865$, reported in the
+full version) --- but holding out \emph{dates} collapses it, with the best strict-split model
+reaching only $0.045$ and \emph{four of the five models scoring below zero}. A negative
+$R^2$ means the model does worse than predicting the mean. The apparent skill was the model
+inferring from latitude, longitude and hour \emph{which granule} a pixel came from, then
+recalling that granule's temperature level --- exactly the leak the variance decomposition of
+Figure~\ref{fig:variance} predicted. Spatial blocking, the standard remedy
+\citep{roberts2017crossvalidation}, does not catch it, because the leak runs along the time
+axis.
+
+Under the anomaly target every model instead degrades gracefully, from $0.565$ on a random
+split to $0.354$ under the strict one. The strict numbers are modest, but they are numbers we
+believe. Note also how much the gap to the linear baseline narrows: under the strict split
+OLS ($0.300$) is within $0.054$ of the random forest ($0.354$), against a gap of $0.199$
+under a random split --- so most of the extra capacity of the tree ensembles is spent on structure
+that does not transfer.
+
+\begin{table}[H]
+\centering
+\caption{$R^2$ (mean over 3 folds) by target, model and split, from
+\texttt{model\_comparison.csv}. Best per column in each block in bold. ``Strict'' holds out
+spatial blocks and dates simultaneously.}
+\label{tab:split}
+\small
+\begin{tabular}{llrr}
+\toprule
+Target & Model & Random split & Strict split \\
+\midrule
+Absolute LST & Linear (baseline)  & 0.104 & $-0.075$ \\
+             & Ridge              & 0.104 & $-0.075$ \\
+             & Decision tree      & 0.866 & $-0.495$ \\
+             & Random forest      & 0.847 & $\mathbf{0.045}$ \\
+             & Gradient boosting  & $\mathbf{0.875}$ & $-0.102$ \\
+\midrule
+$\Delta$LST  & Linear (baseline)  & 0.317 & 0.300 \\
+             & Ridge              & 0.317 & 0.300 \\
+             & Decision tree      & 0.508 & 0.199 \\
+             & Random forest      & 0.516 & $\mathbf{0.354}$ \\
+             & Gradient boosting  & $\mathbf{0.565}$ & 0.302 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Result 2: the shipped model, and the metric routing actually needs}
+
+The shipped model is a random forest (\texttt{max\_depth} $=20$, 100 trees,
+\texttt{min\_samples\_leaf} $=50$, the six features of Table~\ref{tab:stats}) trained on all
+\num{243468} rows. Under the strict split it scores $R^2 = 0.348 \pm 0.013$ with RMSE
+\SI{3.62}{\celsius} and MAE \SI{2.62}{\celsius} (\texttt{models/metrics.json}), and the
+serialised artefact is \SI{12}{\mega\byte} --- small enough to ship beside the application.
+Dropping the three redundant features of Table~\ref{tab:stats} cost nothing and in fact
+helped marginally.
+
+But $R^2$ answers a question our application never asks: the router needs candidate paths
+\emph{ordered} within one scene, not calibrated. Measured that way the model looks
+considerably more useful. Across all 62 held-out scenes it achieves a median Spearman
+correlation of $0.649$ between predicted and observed anomaly and a \textbf{mean pairwise
+accuracy of \SI{72.7}{\percent}} --- given two random locations in an unseen scene it picks
+the cooler one about \num{73} times in \num{100} (linear baseline: $0.630$ and
+\SI{71.9}{\percent}). This is the quantity that corresponds to fitness for purpose, and it
+is the basis on which we report the routing results below.
+
+\subsection{Result 3: end-to-end routing, ten USC-adjacent residences}
+\label{sec:usc}
+
+Model metrics do not tell us whether the system helps a walker, so we ran the complete
+pipeline on trips a reader can check. We take \textbf{ten named student-housing addresses}
+within walking distance of USC, geocoded through OpenStreetMap Nominatim \citep{osm} rather
+than sampled at random, and route each to \textbf{Grace Ford Salvatori Hall}. Candidate
+routes come from the OpenRouteService \citep{ors2026} foot-walking profile over the
+OpenStreetMap pedestrian network, using both its native alternative-routes feature and extra
+queries through perpendicular offset waypoints, since short urban trips often admit only one
+native alternative; near-duplicates (over \SI{90}{\percent} path overlap) are dropped and the
+pool is capped at five. Each candidate is resampled at \SI{50}{\metre}, scored by the model,
+and candidates longer than $\tau = 1.3\times$ the shortest are discarded. Among the rest we
+minimise
+\begin{equation}
+  \text{score}(r) = w_h \, \tilde{H}(r) + w_s \, \bigl(1 - \tilde{S}(r)\bigr) + w_d \, \tilde{D}(r)
+\end{equation}
+where $\tilde{H}$, $\tilde{S}$, $\tilde{D}$ are mean predicted temperature, mean canopy
+fraction and length, each min--max normalised across the candidate set, with
+$(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$; the recommendation reverts to the shortest route unless
+predicted mean cooling exceeds \SI{1.0}{\celsius}. Each trip is scored at three fixed local
+times (10:00, 13:00, 16:00) rather than at the system clock, giving \textbf{30 trip--hours};
+the router returned the full five candidates for every one, so the model scored \num{150}
+distinct routes.
+
+\paragraph{The model ranks, but nothing clears the bar.}
+\textbf{None of the ten routes changed, at any hour.} That is not because the candidates are
+thermally identical: a cooler alternative than the shortest path exists for
+\SI{70}{\percent} of the 30 trip--hours. Nor is it the detour cap --- only one of the
+\num{150} scored candidates exceeded $1.3\times$ the shortest path (at $1.30\times$, for The
+Shrine Collection), and that one was \emph{hotter} than the shortest route, so the available
+cooling is identical before and after the cap. The problem is magnitude: the best alternative
+is worth \SI{0.14}{\celsius} at the median and \SI{0.82}{\celsius} at most
+(Table~\ref{tab:usc}), and \emph{never} the \SI{1}{\celsius} the minimum-cooling rule
+demands. The rule therefore fires zero times. This is a design choice meeting a real signal
+ceiling: the system is declining to sell a \SI{17}{\percent} longer walk for a quarter of a
+degree.
+
+\begin{table}[H]
+\centering
+\caption{Ten USC-adjacent residences, each routed to Grace Ford Salvatori Hall at
+10/13/16:00. ``Best alternative'' is the largest predicted mean cooling offered by any of
+the four non-shortest candidates, maximised over the three hours; it is also the cooling
+available \emph{after} the detour cap, since no cooler candidate exceeded it. From
+\texttt{route\_eval\_gfs.csv} and \texttt{route\_eval\_gfs\_ranked.csv}.}
+\label{tab:usc}
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+Residence & Straight-line (km) & Canopy, 100\,m (\%) & Shortest (m) &
+Best alternative (\si{\celsius}) & Changed \\
+\midrule
+Hub LA Coliseum        & 0.84 & 2.9 & 1052 & 0.82 & No \\
+Tuscany Apartments     & 0.74 & 2.2 & 927  & 0.49 & No \\
+Icon Plaza             & 0.66 & 0.0 & 777  & 0.38 & No \\
+The Lorenzo            & 1.64 & 0.0 & 2148 & 0.30 & No \\
+Element by Stuho       & 1.25 & 4.1 & 1451 & 0.22 & No \\
+Hub LA Figueroa        & 1.21 & 1.3 & 1619 & 0.19 & No \\
+West 27th Place        & 1.25 & 1.5 & 1681 & 0.18 & No \\
+The Shrine Collection  & 0.87 & 0.0 & 1140 & 0.05 & No \\
+University Gateway     & 0.83 & 0.0 & 1123 & 0.01 & No \\
+The 505                & 1.01 & 0.0 & 1351 & $-0.02$ & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{What the threshold is worth.}
+Because the detour cap is not binding here, the minimum-cooling threshold alone decides how
+interventionist the system is (Table~\ref{tab:thr}). At \SI{0.25}{\celsius} it would reroute
+\SI{30}{\percent} of trip--hours and deliver \SI{0.50}{\celsius} on average for a
+\SI{16.8}{\percent} detour; at \SI{0.5}{\celsius}, \SI{10}{\percent} of trip--hours for
+\SI{0.71}{\celsius}. Whether a quarter of a degree of \emph{predicted surface} temperature is
+worth \SI{17}{\percent} more walking is exactly the question our model cannot answer, because
+it is validated against the satellite rather than against what a pedestrian feels
+(Section~\ref{sec:remaining}). We keep the conservative threshold and report the sweep rather
+than tuning it until reroutes appear.
+
+\begin{table}[H]
+\centering
+\caption{Effect of the minimum-cooling threshold on the USC set, at $\tau = 1.3$, pooled over
+all 30 trip--hours. Detour and cooling are averaged over the trip--hours that change.}
+\label{tab:thr}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Minimum cooling (\si{\celsius}) & Trip--hours rerouted & Mean detour (\%) & Mean cooling (\si{\celsius}) \\
+\midrule
+any ($>0$)     & 21 / 30 \;(\SI{70}{\percent}) & 14.2 & 0.29 \\
+0.10           & 16 / 30 \;(\SI{53}{\percent}) & 15.7 & 0.37 \\
+0.25           & 9 / 30 \;(\SI{30}{\percent})  & 16.8 & 0.50 \\
+0.50           & 3 / 30 \;(\SI{10}{\percent})  & 16.9 & 0.71 \\
+1.00 (shipped) & 0 / 30 \;(\SI{0}{\percent})   & ---  & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Reading the negative result.}
+Cool Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}; we
+reroute none of these ten. Three differences plausibly account for the gap, and only the
+first concerns Los Angeles itself. First, \SI{70}{\metre} LST averages both sides of a
+street, so a shaded-sidewalk detour is invisible to us by construction, whereas
+\SI{1}{\metre} MRT resolves it. Second, these ten blocks are among the least leafy in the
+basin (\SIrange{0}{4.1}{\percent} canopy within \SI{100}{\metre}): there is little to reroute
+\emph{around}. Third, Cool Routes counts any cooler alternative where we require
+\SI{1}{\celsius} --- at their effective threshold we would reroute \SI{70}{\percent} of
+trip--hours too. We therefore read the result as a statement about the detection limit of
+coarse-resolution LST in paved neighbourhoods, not as evidence that Los Angeles lacks shaded
+detours; Section~\ref{sec:remaining} says how we intend to tell those apart.
+
+\paragraph{Caveats on this experiment.}
+These are \emph{predicted} differences from a model whose strict-split anomaly RMSE
+(\SI{3.62}{\celsius}) exceeds every cooling margin in Table~\ref{tab:usc}. The defensible
+claim is that the system \emph{ranks} candidates --- \SI{72.7}{\percent} pairwise accuracy on
+unseen scenes --- not that the per-route degree values are accurate. Ten origins and one
+destination are also a case study, not a sample: they share a single destination and a single
+neighbourhood type, which is what Section~\ref{sec:remaining} addresses first.
+
+%====================================================================
+\section{Remaining Parts}
+\label{sec:remaining}
+
+\paragraph{A broader, stratified route sample (in progress).}
+The USC set is deliberately legible but narrow. We have built a canopy-stratified sampler
+that draws origin--destination pairs (\SIrange{0.8}{3}{\kilo\metre} apart, endpoints on
+built-up land) evenly across low-, medium- and high-canopy neighbourhoods, replacing any
+unroutable draw from the same stratum so no stratum is under-represented by bad luck. A
+60-pair, 180 pair--hour run reproduces the USC finding in a harsher form: a
+\SI{1}{\celsius}-cooler alternative exists for \SI{14}{\percent} of pair--hours, but the
+system reroutes \SI{1.7}{\percent}, because in that sample the cooler candidates are also
+\SIrange{1.5}{7.5}{\times} the shortest path and fall outside the detour cap. A further pilot
+that deliberately pairs a low-canopy endpoint with a high-canopy one --- so the trip
+\emph{crosses} the canopy gradient --- lifts the reroute rate to \SI{5}{\percent} of 60
+pair--hours at identical settings, suggesting trip geometry matters as much as neighbourhood
+greenness. For the final report we will raise the pair count per stratum until bootstrap
+intervals on these rates are informative, and report availability both before and after the
+detour cap, which is the comparison that separates ``no cooling exists'' from ``the cooling
+is unreachable''.
+
+\paragraph{Decisive: per-point shadow, not a neighbourhood average.}
+We built and rolled back a neighbourhood-mean building-shadow covariate from LA County
+building footprints \citep{lacounty2023lariac}; it made the temperature model slightly worse
+($R^2$ \num{0.343} against \num{0.348} under the strict split). That is a narrower result
+than it looks, because averaging sun exposure over a \SI{100}{\metre} window is exactly the
+operation that erases a sidewalk-scale shadow signal. The untested version is a
+\emph{per-point} shadow cost --- solar position against footprints and heights, evaluated
+along the route itself and used directly as routing cost rather than folded into the
+temperature model. This is our highest-priority experiment, because it is the one that can
+confirm or refute the detection-limit reading of Section~\ref{sec:usc}.
+
+\paragraph{Decisive: validation against what a pedestrian feels.}
+Our model is validated against the \emph{satellite}: it predicts ECOSTRESS anomalies on
+unseen scenes. But ECOSTRESS measures ground temperature, not the air a person walks
+through, and certainly not thermal comfort. We plan to compare predicted anomalies against
+weather-station and crowd-sourced air temperature, and to report the comparison as a
+calibration curve rather than a single correlation; \citet{buo2026coolroutes} validated
+against a mobile human-biometeorological platform, which is the standard to aim for. Until
+then we cannot say what a \SI{0.25}{\celsius} predicted margin is worth to a walker, which is
+precisely the number Table~\ref{tab:thr} turns on.
+
+\paragraph{Strengthening the model evidence.}
+Three further checks are already implemented and will be reported in full: leave-one-date-out
+over all 18 dates with a bootstrap interval (the random forest averages $R^2 = 0.411$,
+\SI{95}{\percent} CI $[0.285, 0.532]$, against the linear baseline's $0.337$), a properly
+nested hyper-parameter search (which changes nothing material, confirming the tuning
+shortcut was benign), and a leave-one-feature-out ablation over all nine computed features
+(\texttt{canopy\_100m} is the only variable whose removal costs both model families
+accuracy). We will also extend the ECOSTRESS download to May and September and then train on
+one contiguous period while testing on a later one, which is a closer analogue of deployment
+than leave-one-date-out.
+
+\paragraph{Extensions.}
+An \textbf{equity analysis}: canopy in Los Angeles is unevenly distributed
+\citep{hoffman2020redlining}, so the \emph{availability} of a cooler route likely is too, and
+we want to know whether the system helps least where help is needed most. A \textbf{human
+evaluation} in which participants walk both routes and report perceived comfort.
+\textbf{Night-time routing}, which the system currently declines (returning the shortest path
+outside 8--19\,h) because lighting and perceived safety, not heat, govern that regime.
+
+%====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+\emph{To be completed in the final report, once the experiments of
+Section~\ref{sec:remaining} are in. The intended structure and our current answers:}
+
+\paragraph{Contributions.}
+(i) We show that for repeat satellite imagery the \emph{validation design}, not the model,
+determines the headline number: absolute-LST $R^2$ moves from $0.875$ to below zero when
+dates rather than locations are held out, a leak that standard spatial blocking does not
+catch. (ii) We re-pose the prediction task as the within-scene anomaly $\Delta$LST, which is
+both the quantity a router needs and a target that generalises stably ($0.348 \pm 0.013$
+strict). (iii) We report an end-to-end routing evaluation in which the honest answer is
+negative, and quantify \emph{why} --- the cooling our data can detect is far smaller than the
+threshold at which recommending a detour is defensible.
+
+\paragraph{Limitations and assumptions.}
+\SI{70}{\metre} LST cannot resolve the two sides of a street, which is the scale at which
+pedestrian shade exists; the model is validated against the satellite, not against air
+temperature or thermal comfort; 18 usable dates in one summer is a thin temporal sample; the
+routing evaluation so far covers ten origins and one destination in one neighbourhood type;
+and all reported cooling is \emph{predicted}, with an RMSE larger than the margins being
+compared, so only the ranking is defensible.
+
+\paragraph{Possible extensions.}
+Per-point building-shadow cost, air-temperature and comfort validation, a higher-resolution
+canopy product, the equity analysis, night-time routing, and a user study --- developed in
+Section~\ref{sec:remaining}.
+
+%====================================================================
+\section*{Team Member Roles}
+\small
+\begin{tabular}{@{}p{0.22\textwidth}p{0.74\textwidth}@{}}
+\toprule
+\textbf{Ethan Chiu} & ECOSTRESS acquisition and quality filtering; data funnel analysis
+(Sections~\ref{sec:data}--\ref{sec:fusion}). \\
+\textbf{Junseo Lee} & Modelling pipeline, evaluation-split design, robustness experiments
+(Sections~\ref{sec:task}--\ref{sec:splits}). \\
+\textbf{Nathan Nguyen} & Routing integration, route-level evaluation, demo application
+(Section~\ref{sec:usc}). \\
+\textbf{Sinchana Nama} & Land-cover processing, derived features, exploratory analysis and
+figures (Sections~\ref{sec:data-stats}--\ref{sec:eda}). \\
+\bottomrule
+\end{tabular}
+\normalsize
+
+\medskip
+\noindent All four members contributed to the problem formulation, the literature review and
+the writing of this report.
+
+%====================================================================
+\section*{Reproducibility}
+All numbers above are produced by scripts in the project repository:
+\texttt{clip\_rasters.py} and \texttt{build\_features.py} (raster preparation),
+\texttt{build\_dataset.py} (fusion and cleaning, Table~\ref{tab:funnel}),
+\texttt{train.py} (shipped model, \texttt{models/metrics.json}), \texttt{experiments.py}
+(Tables~\ref{tab:stats} and~\ref{tab:split}), \texttt{robustness.py} (the checks summarised
+in Section~\ref{sec:remaining}), \texttt{evaluate\_fixed\_pairs.py}
+(Tables~\ref{tab:usc} and~\ref{tab:thr}), \texttt{evaluate\_routes.py} (the stratified and
+cross-stratum runs) and \texttt{paper\_checks.py} (the variance decomposition, the
+correlations of Table~\ref{tab:stats} and the building-shadow ablation). Random seeds, every
+filter threshold, the feature list and the scoring weights live in \texttt{config.yaml}.
+Routing responses are cached on disk, so every table above re-derives with no further API
+calls.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
