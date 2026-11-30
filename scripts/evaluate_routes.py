@@ -305,7 +305,10 @@ def main():
     cache = cache / args.provider / mode
     cache.mkdir(parents=True, exist_ok=True)
     suffix = ("" if mode == "stratified" else f"_{mode}") + ("_filtered" if args.filtered else "")
-    router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
+    # an offline run never calls the API, so it must not demand a key
+    key = "offline-no-calls" if args.offline else None
+    router = (ORSClient(cfg, api_key=key) if args.provider == "ors"
+              else FreeRouteClient(cfg, api_key=key))
     log.info("Provider: %s | mode: %s | cache: %s", args.provider, mode, cache)
 
     if args.offline:

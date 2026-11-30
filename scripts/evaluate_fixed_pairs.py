@@ -77,7 +77,10 @@ def main():
     tables.mkdir(parents=True, exist_ok=True)
     cache = cfg.path("data", "dataset_csv").parent.parent / "cache" / "routes" / args.provider / "fixed_gfs"
     cache.mkdir(parents=True, exist_ok=True)
-    router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
+    # an offline run never calls the API, so it must not demand a key
+    key = "offline-no-calls" if args.offline else None
+    router = (ORSClient(cfg, api_key=key) if args.provider == "ors"
+              else FreeRouteClient(cfg, api_key=key))
 
     lc = LandCover.from_config(cfg)
     pairs = make_pairs(lc)

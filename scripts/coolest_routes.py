@@ -376,13 +376,15 @@ def figure(ev, fr, wt, fig_path: Path, ref_cap: float = 1.3):
     fig, ax = plt.subplots(1, 3, figsize=(15, 4.6))
 
     # (a) every trip's front
+    # each trip's frontier: the most cooling available at or below each detour
     for _, g in fr.groupby(["mode", "pair"]):
         g = g.sort_values("detour")
-        ax[0].plot(100 * (g["detour"] - 1), g["cooling_c"], color="0.55", lw=0.7, alpha=0.6)
+        env = np.maximum.accumulate(g["cooling_c"].clip(lower=0).to_numpy())
+        ax[0].step(100 * (g["detour"] - 1), env, where="post", color="0.45", lw=0.7, alpha=0.5)
     ax[0].axvline(100 * (ref_cap - 1), color="C3", ls="--", lw=1,
                   label=f"old detour cap {ref_cap:g}x (reference only)")
     ax[0].set(xlabel="detour vs graph-shortest (%)", ylabel="observed cooling vs shortest (°C)",
-              title="(a) every route the sweep found, one line per trip")
+              title="(a) best cooling per detour, one line per trip")
     ax[0].legend(fontsize=8)
 
     # (b) what the ORS sample finds vs the coolest the graph allows, no cap
@@ -397,14 +399,13 @@ def figure(ev, fr, wt, fig_path: Path, ref_cap: float = 1.3):
     # (c) the weight sweep under fixed normalisation, no filter
     w0 = wt[wt["cap"] == "none"]
     ax[2].plot(w0["w_heat"], w0["changed_pct"], "o-", label="trips rerouted (%)")
+    ax[2].plot(w0["w_heat"], w0["mean_detour_pct"], "^--", color="C2", label="mean detour (%)")
     ax2 = ax[2].twinx()
-    ax2.plot(w0["w_heat"], w0["mean_cooling_if_changed_c"], "s-", color="C1",
-             label="cooling when rerouted (°C)")
-    ax2.plot(w0["w_heat"], w0["mean_detour_pct"] / 10, "^--", color="C2",
-             label="mean detour (%, /10)")
-    ax[2].set(xlabel="heat weight w (detour weight 1 - w)", ylabel="trips rerouted (%)",
-              title="(c) fixed-scale weights")
-    ax2.set_ylabel("cooling when rerouted (°C)")
+    ax2.plot(w0["w_heat"], w0["mean_cooling_c"], "s-", color="C1",
+             label="mean cooling, all trips (°C)")
+    ax[2].set(xlabel="heat weight w (detour weight 1 - w)", ylabel="percent",
+              title="(c) fixed-scale weights, no filters")
+    ax2.set_ylabel("observed cooling vs shortest (°C)")
     h1, l1 = ax[2].get_legend_handles_labels()
     h2, l2 = ax2.get_legend_handles_labels()
     ax[2].legend(h1 + h2, l1 + l2, fontsize=8, loc="upper left")
