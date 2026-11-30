@@ -79,3 +79,30 @@ def test_trip_bbox_contains_both_ends_with_padding():
     s, w, n, e = trip_bbox((-118.30, 34.00), (-118.28, 34.01))
     assert s < 34.00 and n > 34.01 and w < -118.30 and e > -118.28
     assert (n - 34.01) * 111_320 >= 599
+
+
+def test_cut_loops_removes_out_and_back():
+    from shadewalk.graph_routing import _cut_loops
+    assert _cut_loops([1, 2, 3, 4, 3, 2, 5]) == [1, 2, 5]
+    assert _cut_loops([1, 2, 3]) == [1, 2, 3]
+
+
+def test_coolest_paths_finds_a_long_cool_detour():
+    """Hot direct street, a cool street three blocks north: the cooler route is longer.
+
+    A cooler *mean* here needs extra length through cool streets, which the penalised
+    sweep alone cannot buy (cool edges can only become nearly free, not rewarding)."""
+    from shadewalk.graph_routing import coolest_paths
+    g = WalkGraph.from_overpass(grid_overpass())
+    lon, lat, e = g.edge_sample_points(30.0)
+    row = np.round((lat - LAT0) / STEP).astype(int)
+    vals = np.where(row <= 1, 3.0, np.where(row >= 3, -3.0, 0.0))
+    g.set_heat_from_points(vals, e)
+    src, dst = node_at(g, 0, 1), node_at(g, 0, N - 2)
+    paths = coolest_paths(g, src, dst)
+    short = paths[0]
+    best = min(paths, key=lambda p: p.mean_heat_c)
+    assert best.mean_heat_c < short.mean_heat_c - 2.0
+    assert best.length_m > 1.5 * short.length_m
+    # no returned path walks the same node twice
+    assert all(len(set(p.nodes)) == len(p.nodes) for p in paths)

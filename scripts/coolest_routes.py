@@ -22,6 +22,7 @@ Two review points are answered here at once.
 Writes, under reports/tables:
   coolest_routes.csv          one row per trip: shortest / ORS-best / graph-coolest at each cap
   coolest_routes_front.csv    every distinct path the sweep found, per trip
+  coolest_routes_ors.csv      every cached ORS candidate on the same observed surface
   coolest_routes_summary.csv  spreads and how much the ORS sample misses
   coolest_routes_weights.csv  fixed-scale weights -> exchange rate, rerouting, cooling, detour
                               (no detour cap and no minimum-cooling rule; a 1.3x-capped
@@ -37,8 +38,7 @@ import numpy as np
 import pandas as pd
 
 from shadewalk.config import load_config
-from shadewalk.graph_routing import (WalkGraph, default_lams, fetch_osm, heat_sweep,
-                                     trip_bbox)
+from shadewalk.graph_routing import WalkGraph, coolest_paths, fetch_osm, trip_bbox
 from shadewalk.routing import densify, haversine
 
 log = logging.getLogger(__name__)
@@ -82,10 +82,17 @@ def osm_cache(cfg) -> Path:
 
 
 def stage_graphs(cfg, trips):
+    failed = 0
     for i, t in enumerate(trips, 1):
-        fetch_osm(trip_bbox(t["start"], t["end"]), osm_cache(cfg))
+        try:
+            fetch_osm(trip_bbox(t["start"], t["end"]), osm_cache(cfg))
+        except Exception as e:                         # keep going; a re-run retries it
+            failed += 1
+            log.warning("  %s pair %d: %s", t["mode"], t["pair"], str(e)[:120])
         if i % 10 == 0 or i == len(trips):
-            log.info("  OSM networks: %d/%d", i, len(trips))
+            log.info("  OSM networks: %d/%d (%d failed)", i, len(trips), failed)
+    if failed:
+        raise SystemExit(f"{failed} OSM downloads failed; re-run --stage graphs to retry them")
 
 
 # ------------------------------------------------------------------ observed LST
@@ -189,7 +196,6 @@ def _route_heat(values):
 
 def stage_score(cfg, trips, months, out_dir: Path):
     spacing = cfg["routing"]["sample_spacing_m"]
-    lams = default_lams()
 
     # 1. build every graph and collect all points to sample, so each granule is read once
     graphs, chunks, offset = [], [], 0
@@ -216,7 +222,7 @@ def stage_score(cfg, trips, months, out_dir: Path):
     scenes.to_csv(out_dir / "coolest_routes_scenes.csv", index=False)
 
     # 3. per trip: sweep the heat penalty, score the ORS sample on the same surface
-    rows, front = [], []
+    rows, front, ors_rows = [], [], []
     for t, gd in zip(trips, graphs):
         base = {k: t[k] for k in ("mode", "pair", "stratum")}
         if gd is None:
@@ -237,7 +243,7 @@ def stage_score(cfg, trips, months, out_dir: Path):
         if max(ds, dd) > MAX_SNAP_M or src == dst:
             rows.append({**base, "status": f"snap {max(ds, dd):.0f} m"})
             continue
-        paths = heat_sweep(g, src, dst, lams)
+        paths = coolest_paths(g, src, dst)
         if not paths:
             rows.append({**base, "status": "no path"})
             continue
@@ -250,11 +256,21 @@ def stage_score(cfg, trips, months, out_dir: Path):
 
         # ORS candidates on the same observed surface
         ov, k = v[gd["n_edge_pts"]:], 0
+        s_, w_, n_, e_ = trip_bbox(t["start"], t["end"])
         ors = []
-        for (coords, dist), n in zip(t["ors"], gd["ors_sizes"]):
+        for i, ((coords, dist), n) in enumerate(zip(t["ors"], gd["ors_sizes"])):
             ors.append((dist, _route_heat(ov[k:k + n])))
+            c = np.asarray(coords)
+            inside = float(((c[:, 0] >= w_) & (c[:, 0] <= e_) & (c[:, 1] >= s_) & (c[:, 1] <= n_)).mean())
+            ors_rows.append({**base, "route": f"R{i + 1}", "distance_m": round(dist, 1),
+                             "mean_anom_c": round(ors[-1][1], 3) if np.isfinite(ors[-1][1]) else np.nan,
+                             "share_inside_graph_area": round(inside, 3)})
             k += n
         ors_short = min(ors, key=lambda x: x[0])
+        for row in ors_rows[-len(ors):]:
+            row["detour"] = round(row["distance_m"] / ors_short[0], 4)
+            row["cooling_c"] = (round(ors_short[1] - row["mean_anom_c"], 3)
+                                if np.isfinite(ors_short[1]) else np.nan)
         r = {**base, "status": "ok", "n_nodes": len(g.lon), "n_edges": len(g.u),
              "unobserved_len_share": round(unobserved, 3), "snap_m": round(max(ds, dd), 1),
              "n_front": len(paths), "n_ors": len(ors),
@@ -276,6 +292,7 @@ def stage_score(cfg, trips, months, out_dir: Path):
     fr = pd.DataFrame(front)
     ev.to_csv(out_dir / "coolest_routes.csv", index=False)
     fr.to_csv(out_dir / "coolest_routes_front.csv", index=False)
+    pd.DataFrame(ors_rows).to_csv(out_dir / "coolest_routes_ors.csv", index=False)
     return ev, fr
 
 
