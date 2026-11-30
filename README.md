@@ -13,7 +13,7 @@ the shortest route, since night-time safety scoring is future work.
 | 2. Target | `shadewalk/dataset.py` | Two targets: absolute `lst_c`, and the **within-scene anomaly** `dlst_c = lst_c − scene_mean_c`. The anomaly is what ships — three quarters of the LST variance is between scenes, which a router never compares |
 | 3. Model | `shadewalk/model.py` | Random forest on `lat, lon, canopy_100m, impervious_100m, elevation_m, hour`; linear baseline; four CV designs, of which **spatial + temporal** (unseen blocks *and* unseen dates) is the one reported |
 | 4. Routes | `shadewalk/routing.py` | `foot-walking` alternative routes plus perpendicular side-point routes, de-duplicated at 90 % overlap, capped at `routing.max_candidates`, sampled every 50 m |
-| 5. Rank | `shadewalk/scoring.py`, `recommend.py` | Detour filter (≤ 1.3× shortest), score = a·heat + b·(no shade) + c·distance after min–max normalisation within the candidate set, keep the shortest route unless the best candidate is ≥ 1 °C cooler |
+| 5. Rank | `shadewalk/scoring.py`, `recommend.py` | score = a·heat + b·(no shade) + c·distance after min–max normalisation within the candidate set. No hard filters by default; `--filtered` re-applies the earlier ones (≤ 1.3× detour, ≥ 1 °C cooling) and writes `*_filtered` tables |
 
 All thresholds, weights and the feature list live in `config.yaml`.
 
@@ -107,6 +107,12 @@ python -m scripts.recommend --start "USC Village" --end "Grand Park Los Angeles"
 
 python -m pytest -q                  # end-to-end test on synthetic rasters, no API key needed
 ```
+
+Route filters are off by default (`scoring.max_detour` / `min_cooling_c` are `null`). The
+earlier results used a 1.3× detour cap and a 1 °C minimum cooling; those settings live in
+`scoring_filtered`, and `evaluate_routes`, `venues` and `evaluate_fixed_pairs` apply them with
+`--filtered`, writing `route_eval_filtered.csv` etc. next to the unfiltered tables. The
+`*_filtered` files currently in `reports/tables` are the results from before the change.
 
 `evaluate_routes` flags: `--provider {ors,freeroute}`, `--cross` and `--uniform` select the
 sampling design (each with its own cache directory and pair list), `--offline` forbids API

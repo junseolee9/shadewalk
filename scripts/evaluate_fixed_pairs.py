@@ -19,7 +19,7 @@ from shadewalk.config import load_config
 from shadewalk.landcover import LandCover
 from shadewalk.recommend import Recommender
 from shadewalk.routing import FreeRouteClient, ORSClient, haversine
-from shadewalk.scoring import decide
+from shadewalk.scoring import decide, scoring_settings
 
 from scripts.evaluate_routes import EVAL_HOURS, QuotaExceeded, _copy, cached_candidates
 
@@ -66,6 +66,9 @@ def main():
     ap.add_argument("--offline", action="store_true",
                     help="score only pairs already in the cache; make no API calls")
     ap.add_argument("--provider", choices=["ors", "freeroute"], default="ors")
+    ap.add_argument("--filtered", action="store_true",
+                    help="apply the legacy filters (config scoring_filtered) and write "
+                         "tables with a _filtered suffix")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -83,7 +86,8 @@ def main():
         log.info("  %-24s canopy_100m=%5.1f  straight=%.2fkm", p["name"], p["mean_canopy_100m"], p["straight_km"])
 
     rec = Recommender(cfg, model.load(cfg), router, lc)
-    sc = cfg["scoring"]
+    sc = scoring_settings(cfg, args.filtered)
+    sfx = "_filtered" if args.filtered else ""
 
     rows, ranked_rows, failed = [], [], 0
     for _, p in pairs.iterrows():
@@ -122,9 +126,9 @@ def main():
     lc.close()
 
     ev = pd.DataFrame(rows)
-    out = tables / "route_eval_gfs.csv"
+    out = tables / f"route_eval_gfs{sfx}.csv"
     ev.to_csv(out, index=False)
-    ranked_out = tables / "route_eval_gfs_ranked.csv"
+    ranked_out = tables / f"route_eval_gfs_ranked{sfx}.csv"
     pd.DataFrame(ranked_rows).to_csv(ranked_out, index=False)
     if ev.empty:
         log.warning("No pair-hours scored (quota blocked on the first pair, or all unroutable).")

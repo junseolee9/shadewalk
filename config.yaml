@@ -118,5 +118,12 @@ freeroute:
 
 scoring:
   weights: {heat: 0.4, no_shade: 0.3, distance: 0.3}
-  max_detour: 1.3             # candidate length must be <= 1.3 x shortest
-  min_cooling_c: 1.0          # leave the shortest route only if mean LST drops by at least this
+  # No hard filters by default: the weights alone decide the tradeoff (review feedback).
+  max_detour: null            # e.g. 1.3 = drop candidates longer than 1.3 x shortest
+  min_cooling_c: null         # e.g. 1.0 = keep the shortest route unless >= 1 degC cooler
+
+# The filters used for the earlier results. Scripts run with --filtered apply these and
+# write their tables under a _filtered suffix, so both versions sit side by side.
+scoring_filtered:
+  max_detour: 1.3
+  min_cooling_c: 1.0
