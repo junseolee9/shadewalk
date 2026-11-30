@@ -12,6 +12,7 @@ is where config.yaml expects them. Existing files are skipped, so a re-run resum
 import argparse
 import logging
 import os
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -46,6 +47,27 @@ def find_links(cfg, start, end):
     return n_day, sorted(set(links))
 
 
+class TransientError(Exception):
+    pass
+
+
+def _download(s, url, f):
+    with s.get(url, stream=True, timeout=120) as r:
+        if r.status_code in (401, 403):
+            raise SystemExit(f"Earthdata refused the token ({r.status_code}); "
+                             "check it has not expired and that LP DAAC access is approved")
+        if r.status_code in (429, 500, 502, 503, 504):
+            raise TransientError(f"HTTP {r.status_code}")
+        r.raise_for_status()
+        if "text/html" in r.headers.get("content-type", ""):
+            raise SystemExit("got a login page instead of a GeoTIFF; the token was not accepted")
+        tmp = f.with_suffix(".part")
+        with open(tmp, "wb") as fh:
+            for chunk in r.iter_content(1 << 20):
+                fh.write(chunk)
+        tmp.replace(f)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--start", default="2026-06-01")
@@ -73,18 +95,16 @@ def main():
         if f.exists() and f.stat().st_size > 0:
             skipped += 1
             continue
-        with s.get(url, stream=True, timeout=120) as r:
-            if r.status_code in (401, 403):
-                raise SystemExit(f"Earthdata refused the token ({r.status_code}); "
-                                 "check it has not expired and that LP DAAC access is approved")
-            r.raise_for_status()
-            if "text/html" in r.headers.get("content-type", ""):
-                raise SystemExit("got a login page instead of a GeoTIFF; the token was not accepted")
-            tmp = f.with_suffix(".part")
-            with open(tmp, "wb") as fh:
-                for chunk in r.iter_content(1 << 20):
-                    fh.write(chunk)
-            tmp.replace(f)
+        for attempt in range(6):                  # LP DAAC returns the odd 502/503
+            try:
+                _download(s, url, f)
+                break
+            except (requests.ConnectionError, requests.Timeout, TransientError) as e:
+                if attempt == 5:
+                    raise
+                wait = 5 * 2 ** attempt
+                log.warning("  %s (%s), retrying in %d s", f.name, e, wait)
+                time.sleep(wait)
         done += 1
         if i % 25 == 0 or i == len(links):
             log.info("  %d/%d (%d downloaded, %d already present)", i, len(links), done, skipped)

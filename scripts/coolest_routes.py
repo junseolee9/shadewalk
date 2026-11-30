@@ -24,6 +24,8 @@ Writes, under reports/tables:
   coolest_routes_front.csv    every distinct path the sweep found, per trip
   coolest_routes_summary.csv  spreads and how much the ORS sample misses
   coolest_routes_weights.csv  fixed-scale weights -> exchange rate, rerouting, cooling, detour
+                              (no detour cap and no minimum-cooling rule; a 1.3x-capped
+                              copy is included only for comparison)
 and reports/figures/coolest_routes.png.
 """
 import argparse
@@ -305,41 +307,50 @@ def summarise(ev: pd.DataFrame, out_dir: Path):
     return s
 
 
-def weights_table(ev, fr, out_dir: Path, cap: float = 1.3):
+def weights_table(ev, fr, out_dir: Path, caps=(None, 1.3)):
     """Fixed-scale normalisation from the measured spread, then a weight sweep.
 
-    heat term   = cooling_c / H,  H = 90th-percentile coolest-within-cap cooling over trips
-    detour term = (detour - 1) / D,  D = cap - 1 (the largest detour the cap allows)
+    Both scales come from the *uncapped* spread over all trips, so no route is filtered
+    out before the weights are applied:
+
+    heat term   = cooling_c / H,       H = 90th percentile of coolest-route cooling
+    detour term = (detour - 1) / D,    D = 90th percentile of coolest-route detour - 1
     score       = w * (-heat term) + (1 - w) * detour term   (lower is better)
 
     Because both scales are fixed across trips, w maps to one exchange rate for every trip:
     a route is preferred if it cools by more than ((1-w)/w) * (H/D) degC per unit detour.
+    The "none" rows are the result; a capped row set is kept only as a side-by-side
+    comparison with the old 1.3x detour filter, using the same H and D.
     """
     ok = ev[ev["status"] == "ok"]
-    H = max(float(ok[f"graph_cool_{cap:g}_c"].quantile(0.9)), 1e-3)
-    D = cap - 1.0
-    f = fr.merge(ok[["mode", "pair"]], on=["mode", "pair"])
-    f = f[f["detour"] <= cap + 1e-6]
+    H = max(float(ok["graph_cool_inf_c"].quantile(0.9)), 1e-3)
+    D = max(float((ok["graph_detour_inf"] - 1).quantile(0.9)), 1e-3)
+    f_all = fr.merge(ok[["mode", "pair"]], on=["mode", "pair"])
     rows = []
-    for w in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
-        sc = f.assign(score=w * (-f["cooling_c"] / H) + (1 - w) * (f["detour"] - 1) / D)
-        pick = sc.loc[sc.groupby(["mode", "pair"])["score"].idxmin()]
-        changed = pick["detour"] > 1 + 1e-6
-        rows.append({
-            "w_heat": w, "w_detour": round(1 - w, 2),
-            "heat_scale_c": round(H, 3), "detour_scale": round(D, 3),
-            "breakeven_c_per_10pct_detour": round(((1 - w) / w) * (H / D) * 0.10, 3) if w > 0 else np.inf,
-            "changed_pct": round(100 * changed.mean(), 1),
-            "mean_cooling_c": round(pick["cooling_c"].mean(), 3),
-            "mean_cooling_if_changed_c": round(pick.loc[changed, "cooling_c"].mean(), 3) if changed.any() else 0.0,
-            "mean_detour_pct": round(100 * (pick["detour"].mean() - 1), 2),
-        })
+    for cap in caps:
+        f = f_all if cap is None else f_all[f_all["detour"] <= cap + 1e-6]
+        for w in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0):
+            sc = f.assign(score=w * (-f["cooling_c"] / H) + (1 - w) * (f["detour"] - 1) / D)
+            pick = sc.loc[sc.groupby(["mode", "pair"])["score"].idxmin()]
+            changed = pick["detour"] > 1 + 1e-6
+            rows.append({
+                "cap": "none" if cap is None else f"{cap:g}x",
+                "w_heat": w, "w_detour": round(1 - w, 2),
+                "heat_scale_c": round(H, 3), "detour_scale": round(D, 3),
+                "breakeven_c_per_10pct_detour": round(((1 - w) / w) * (H / D) * 0.10, 3),
+                "changed_pct": round(100 * changed.mean(), 1),
+                "mean_cooling_c": round(pick["cooling_c"].mean(), 3),
+                "mean_cooling_if_changed_c": (round(pick.loc[changed, "cooling_c"].mean(), 3)
+                                              if changed.any() else 0.0),
+                "mean_detour_pct": round(100 * (pick["detour"].mean() - 1), 2),
+                "max_detour_pct": round(100 * (pick["detour"].max() - 1), 1),
+            })
     t = pd.DataFrame(rows)
     t.to_csv(out_dir / "coolest_routes_weights.csv", index=False)
     return t
 
 
-def figure(ev, fr, wt, fig_path: Path, cap: float = 1.3):
+def figure(ev, fr, wt, fig_path: Path, ref_cap: float = 1.3):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -351,24 +362,29 @@ def figure(ev, fr, wt, fig_path: Path, cap: float = 1.3):
     for _, g in fr.groupby(["mode", "pair"]):
         g = g.sort_values("detour")
         ax[0].plot(100 * (g["detour"] - 1), g["cooling_c"], color="0.55", lw=0.7, alpha=0.6)
-    ax[0].axvline(100 * (cap - 1), color="C3", ls="--", lw=1, label=f"detour cap {cap:g}x")
+    ax[0].axvline(100 * (ref_cap - 1), color="C3", ls="--", lw=1,
+                  label=f"old detour cap {ref_cap:g}x (reference only)")
     ax[0].set(xlabel="detour vs graph-shortest (%)", ylabel="observed cooling vs shortest (°C)",
-              title="(a) heat-penalised sweep, one line per trip", xlim=(0, 150))
+              title="(a) every route the sweep found, one line per trip")
     ax[0].legend(fontsize=8)
 
-    # (b) what the ORS sample finds vs the coolest the graph allows, same cap
-    gc, oc = ok[f"graph_cool_{cap:g}_c"], ok[f"ors_cool_{cap:g}_c"]
+    # (b) what the ORS sample finds vs the coolest the graph allows, no cap
+    gc, oc = ok["graph_cool_inf_c"], ok["ors_cool_inf_c"]
     m = max(gc.max(), oc.max(), 0.1)
     ax[1].scatter(gc, oc, s=14, alpha=0.7)
     ax[1].plot([0, m], [0, m], color="0.4", lw=0.8)
-    ax[1].set(xlabel="coolest possible within cap (°C)", ylabel="best ORS candidate within cap (°C)",
-              title=f"(b) sampled vs coolest possible, cap {cap:g}x")
+    ax[1].set(xlabel="coolest possible route (°C cooler than shortest)",
+              ylabel="coolest ORS candidate (°C cooler than shortest)",
+              title="(b) sampled vs coolest possible")
 
-    # (c) the weight sweep under fixed normalisation
-    ax[2].plot(wt["w_heat"], wt["changed_pct"], "o-", label="trips rerouted (%)")
+    # (c) the weight sweep under fixed normalisation, no filter
+    w0 = wt[wt["cap"] == "none"]
+    ax[2].plot(w0["w_heat"], w0["changed_pct"], "o-", label="trips rerouted (%)")
     ax2 = ax[2].twinx()
-    ax2.plot(wt["w_heat"], wt["mean_cooling_if_changed_c"], "s-", color="C1",
+    ax2.plot(w0["w_heat"], w0["mean_cooling_if_changed_c"], "s-", color="C1",
              label="cooling when rerouted (°C)")
+    ax2.plot(w0["w_heat"], w0["mean_detour_pct"] / 10, "^--", color="C2",
+             label="mean detour (%, /10)")
     ax[2].set(xlabel="heat weight w (detour weight 1 - w)", ylabel="trips rerouted (%)",
               title="(c) fixed-scale weights")
     ax2.set_ylabel("cooling when rerouted (°C)")

@@ -199,7 +199,9 @@ def test_coolest_routes_on_observed_lst(project, tmp_path, monkeypatch):
     s = CR.summarise(ev, out)
     wt = CR.weights_table(ev, fr, out)
     assert len(s) == len(CR.CAPS)
-    assert wt["changed_pct"].iloc[-1] == 100.0        # heat-only always takes the cooler street
-    assert wt["changed_pct"].iloc[0] <= wt["changed_pct"].iloc[-1]
+    w0 = wt[wt["cap"] == "none"]
+    assert len(w0) == 10 and set(wt["cap"]) == {"none", "1.3x"}
+    assert w0["changed_pct"].iloc[-1] == 100.0        # heat-only always takes the cooler street
+    assert w0["changed_pct"].iloc[0] <= w0["changed_pct"].iloc[-1]
     CR.figure(ev, fr, wt, out / "fig.png")
     assert (out / "fig.png").exists()
