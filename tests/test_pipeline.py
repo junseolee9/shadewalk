@@ -161,3 +161,45 @@ def test_uses_system_clock(project, monkeypatch):
         (-118.30, 34.045), (-118.24, 34.015))
     assert out.local_time.hour == 13 and out.daytime
     lc.close()
+
+
+def test_coolest_routes_on_observed_lst(project, tmp_path, monkeypatch):
+    """scripts.coolest_routes end to end: synthetic granules + a street grid, no network."""
+    from scripts import coolest_routes as CR
+
+    # 7 north-south streets 0.004 deg apart, the third one exactly on the shaded corridor
+    lons = [-118.282 + 0.004 * j for j in range(7)]
+    lats = [34.015 + 0.005 * i for i in range(7)]
+    nid = lambda i, j: 1 + i * 7 + j  # noqa: E731
+    els = [{"type": "node", "id": nid(i, j), "lon": lons[j], "lat": lats[i]}
+           for i in range(7) for j in range(7)]
+    els += [{"type": "way", "id": 100 + i, "nodes": [nid(i, j) for j in range(7)]} for i in range(7)]
+    els += [{"type": "way", "id": 200 + j, "nodes": [nid(i, j) for i in range(7)]} for j in range(7)]
+    monkeypatch.setattr(CR, "fetch_osm", lambda *a, **k: {"elements": els})
+    # the synthetic park is so much cooler than the rest of the tile that the robust
+    # outlier cut (meant for cloud shadow) would remove it; real scenes are not like that
+    project["preprocess"]["robust_z"] = float("inf")
+
+    start, end = (lons[4], lats[0]), (lons[4], lats[6])        # one street east of the park
+    park = [start, (lons[3], lats[0]), (lons[3], lats[6]), end]
+    trips = [{"mode": "stratified", "pair": 0, "stratum": "test", "start": start, "end": end,
+              "ors": [([start, end], 3330.0), (park, 4070.0)]}]
+    out = tmp_path / "cr"
+    out.mkdir()
+    ev, fr = CR.stage_score(project, trips, (7,), out)
+    r = ev.iloc[0]
+    assert r["status"] == "ok", r.to_dict()
+    assert r["n_front"] >= 2
+    assert r["unobserved_len_share"] < 0.05
+    assert r["graph_cool_1.3_c"] > 1.0                # walking the park street is much cooler
+    assert 1.0 < r["graph_detour_1.3"] <= 1.3
+    assert r["graph_cool_inf_c"] >= r["graph_cool_1.3_c"]
+    # the graph optimum is at least as cool as anything the sample offered
+    assert r["graph_cool_inf_c"] >= r["ors_cool_inf_c"] - 0.2
+    s = CR.summarise(ev, out)
+    wt = CR.weights_table(ev, fr, out)
+    assert len(s) == len(CR.CAPS)
+    assert wt["changed_pct"].iloc[-1] == 100.0        # heat-only always takes the cooler street
+    assert wt["changed_pct"].iloc[0] <= wt["changed_pct"].iloc[-1]
+    CR.figure(ev, fr, wt, out / "fig.png")
+    assert (out / "fig.png").exists()

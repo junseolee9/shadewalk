@@ -94,6 +94,9 @@ python -m scripts.venues --origins 2 --addresses 100 --candidates 8          # L
 # evaluation against the satellite itself (offline: granules + route cache)
 python -m scripts.observed_vs_predicted              # predicted vs observed route rankings
 python -m scripts.date_aware --stage all             # per-date benchmark, ceiling, date-aware variants
+python -m scripts.coolest_routes --stage graphs      # OSM walk network per cached trip (Overpass, no key)
+python -m scripts.coolest_routes --stage score       # coolest possible route on observed June-July LST,
+                                                     # ORS sample vs graph optimum, fixed-scale weights
 
 python -m scripts.make_figures                 # all figures
 python -m scripts.make_figures --only per_date # just one, without reloading the training table
