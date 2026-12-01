@@ -31,7 +31,7 @@
 }
 
 % Data-release entries: the DOI is repeated inside note/howpublished because
-% plainnat does not reliably print a bare doi field for @misc.
+% plainnat does not reliably print a bare doi field for misc entries.
 @misc{hook2022lste,
   author       = {Hook, Simon J. and Hulley, Glynn C.},
   title        = {{ECOSTRESS} Tiled Land Surface Temperature and Emissivity Instantaneous
@@ -197,4 +197,39 @@
   number  = {2},
   pages   = {41},
   year    = {2017}
+}
+
+@article{dijkstra1959,
+  author  = {Dijkstra, Edsger W.},
+  title   = {A note on two problems in connexion with graphs},
+  journal = {Numerische Mathematik},
+  volume  = {1},
+  pages   = {269--271},
+  year    = {1959}
+}
+
+@article{dinkelbach1967,
+  author  = {Dinkelbach, Werner},
+  title   = {On nonlinear fractional programming},
+  journal = {Management Science},
+  volume  = {13},
+  number  = {7},
+  pages   = {492--498},
+  year    = {1967}
+}
+
+@misc{overpass,
+  author       = {{Overpass API contributors}},
+  title        = {Overpass {API}},
+  howpublished = {\url{https://overpass-api.de}},
+  note         = {Accessed 2026-11-30},
+  year         = {2026}
+}
+
+@misc{lacounty_landcover,
+  author       = {{Los Angeles County Enterprise GIS}},
+  title        = {{LARIAC} Tree Canopy 2024 and Land Cover 2017 image services},
+  year         = {2024},
+  howpublished = {\url{https://image.gis.lacounty.gov/image/rest/services}},
+  note         = {Accessed through the county ArcGIS ImageServer; resampled to 10\,m}
 }

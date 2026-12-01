@@ -12,7 +12,7 @@ from .config import Config
 from .dataset import features_for, is_daytime
 from .landcover import LandCover
 from .routing import ORSClient, Route, densify
-from .scoring import Decision, RouteStats, decide
+from .scoring import Decision, RouteStats, decide_with
 
 
 @dataclass
@@ -90,7 +90,7 @@ class Recommender:
 
         if day:
             sc = self.cfg["scoring"]
-            decision = decide(stats, sc["weights"], sc["max_detour"], sc["min_cooling_c"])
+            decision = decide_with(stats, sc)
         else:
             shortest = min(stats, key=lambda s: s.distance_m)
             decision = Decision(shortest, shortest, sorted(stats, key=lambda s: s.distance_m),

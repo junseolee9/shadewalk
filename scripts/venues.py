@@ -30,7 +30,7 @@ from shadewalk.landcover import LandCover
 from shadewalk.recommend import Recommender
 from shadewalk.ecostress import find_granules
 from shadewalk.routing import FreeRouteClient, ORSClient, haversine
-from shadewalk.scoring import decide
+from shadewalk.scoring import decide_with, scoring_settings
 
 from scripts.evaluate_routes import EVAL_HOURS, QuotaExceeded, _copy, cached_candidates
 from scripts.observed_vs_predicted import SceneLST
@@ -185,6 +185,9 @@ def main():
     ap.add_argument("--sleep", type=float, default=1.6)
     ap.add_argument("--provider", choices=["ors", "freeroute"], default="freeroute")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--filtered", action="store_true",
+                    help="apply the legacy filters (config scoring_filtered) and write "
+                         "tables with a _filtered suffix")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
@@ -249,7 +252,8 @@ def main():
     log.info("%d trips (%s)", len(pairs), pairs["kind"].value_counts().to_dict())
 
     rec = Recommender(cfg, M.load(cfg), router, lc)
-    sc = cfg["scoring"]
+    sc = scoring_settings(cfg, args.filtered)
+    sfx = "_filtered" if args.filtered else ""
     rows, ranked, failed = [], [], 0
     for _, p in pairs.iterrows():
         try:
@@ -263,8 +267,7 @@ def main():
             continue
         for hour in EVAL_HOURS:
             stats = [rec._stats(r, hour, use_model=True) for r in routes]
-            d = decide([s for s in map(_copy, stats)], sc["weights"], sc["max_detour"],
-                       sc["min_cooling_c"])
+            d = decide_with([s for s in map(_copy, stats)], sc)
             short, best = d.shortest, d.chosen
             elig = [s for s in d.ranked if s.eligible]
             rows.append({"pair": int(p["pair"]), "kind": p["kind"], "venue": p["venue"],
@@ -295,8 +298,8 @@ def main():
     lc.close()
 
     ev = pd.DataFrame(rows)
-    ev.to_csv(tables / "venue_routes.csv", index=False)
-    pd.DataFrame(ranked).to_csv(tables / "venue_ranked.csv", index=False)
+    ev.to_csv(tables / f"venue_routes{sfx}.csv", index=False)
+    pd.DataFrame(ranked).to_csv(tables / f"venue_ranked{sfx}.csv", index=False)
     if ev.empty:
         log.warning("nothing scored (%d unroutable)", failed)
         return
@@ -308,7 +311,7 @@ def main():
                        cooling=("mean_drop_c", "mean"), changed=("changed", "mean"))
                   .round(3).reset_index())
     by_venue = by_venue.merge(heat[["venue", "obs_dlst_c", "n_scenes", "canopy_100m"]], on="venue", how="left")
-    by_venue.to_csv(tables / "venue_summary.csv", index=False)
+    by_venue.to_csv(tables / f"venue_summary{sfx}.csv", index=False)
     log.info("\n%s", by_venue.sort_values("obs_dlst_c", ascending=False).to_string(index=False))
     log.info("\n%d trips unroutable; tables -> %s", failed, tables)
 

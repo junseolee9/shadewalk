@@ -306,27 +306,29 @@ def fig_route_examples(cfg, out):
     from shadewalk.landcover import LandCover
     from shadewalk.recommend import Recommender
     from shadewalk.routing import ORSClient, Route
-    from shadewalk.scoring import decide
+    from shadewalk.scoring import decide_with
 
     ev = cfg.path("reports", "tables_dir") / "route_eval.csv"
     root = cfg.path("data", "dataset_csv").parent.parent / "cache" / "routes"
-    # evaluate_routes nests caches as routes/<provider>/<sampling>/pair_NNNN.json;
-    # search recursively so this does not silently go stale when that layout changes.
-    by_id = {int(p.stem.split("_")[1]): p for p in root.glob("**/pair_*.json")}
+    # route_eval.csv is the stratified design; pair numbers repeat across designs
+    # (stratified, cross, venues), so only that design's cache folder may be searched
+    by_id = {int(p.stem.split("_")[1]): p for p in root.glob("*/stratified/pair_*.json")}
     if not ev.exists() or not by_id:
         log.info("  (skip route_examples: run scripts.evaluate_routes)")
         return
     d = pd.read_csv(ev)
-    # one row per pair, so the two panels show different trips rather than the same
-    # trip at two hours
-    picks = (d[d["changed"]].sort_values("mean_drop_c", ascending=False)
-             .drop_duplicates("pair").head(2))
+    # one modest detour and the largest cooling overall, on different pairs
+    ch = d[d["changed"]].sort_values("mean_drop_c", ascending=False)
+    first = ch[ch["detour_pct"] <= 30].head(1)
+    rest = ch[~ch["pair"].isin(first["pair"])].head(1)
+    picks = pd.concat([first, rest])
     if picks.empty:
         log.info("  (skip route_examples: no pair where the route changed)")
         return
 
     lc = LandCover.from_config(cfg)
-    rec = Recommender(cfg, M.load(cfg), ORSClient(cfg), lc)
+    # cached routes only: no API call is made, so no key is needed
+    rec = Recommender(cfg, M.load(cfg), ORSClient(cfg, api_key="offline-no-calls"), lc)
     sc = cfg["scoring"]
     fig, axes = plt.subplots(1, len(picks), figsize=(5.4 * len(picks), 4.6), squeeze=False)
     for a, (_, row) in zip(axes[0], picks.iterrows()):
@@ -339,20 +341,22 @@ def fig_route_examples(cfg, out):
         routes = [Route(r["name"], [tuple(c) for c in r["coords"]], r["distance_m"], r["source"])
                   for r in route_dicts]
         stats = [rec._stats(r, row["hour"], True) for r in routes]  # figure only; shade not needed
-        dec = decide(stats, sc["weights"], sc["max_detour"], sc["min_cooling_c"])
+        dec = decide_with(stats, sc)
         for r in routes:
             lon, lat = zip(*r.coords)
             if r.name == dec.chosen.name:
                 a.plot(lon, lat, color=C[2], linewidth=3.2, label="recommended", zorder=3)
             elif r.name == dec.shortest.name:
                 a.plot(lon, lat, color="#0b0b0b", linewidth=2, linestyle="--",
-                       label="shortest", zorder=2)
+                       label="shortest", zorder=4)
             else:
                 a.plot(lon, lat, color="#898781", linewidth=1.1, alpha=0.7, zorder=1)
         a.set_title(f"pair {int(row['pair'])} at {int(row['hour'])}:00 — "
                     f"{row['mean_drop_c']:.1f}°C cooler, +{row['detour_pct']:.0f}% longer",
                     fontsize=8.5)
         a.set_xlabel("longitude")
+        a.ticklabel_format(useOffset=False)
+        a.xaxis.set_major_locator(plt.MaxNLocator(4))
         a.legend(fontsize=8)
     axes[0][0].set_ylabel("latitude")
     lc.close()
@@ -371,7 +375,7 @@ def fig_pipeline(out):
         (0.50, 0.34, "Fused table\n243,468 rows\n62 scenes, 18 dates\n6 features", C[3]),
         (0.71, 0.60, "Target choice\nLST vs $\\Delta$LST\n(75 % of variance\nis between scenes)", C[1]),
         (0.71, 0.26, "Random forest\nstrict spatial+temporal CV\n$R^2$ 0.348, 12 MB", C[1]),
-        (0.90, 0.42, "Route scoring\n50 m samples,\n$\\tau$=1.3 cap,\n1 °C threshold", C[6]),
+        (0.90, 0.42, "Route scoring\n50 m samples,\nweighted score,\nno hard filters", C[6]),
     ]
     arrows = [(0, 3), (1, 4), (2, 4), (3, 5), (4, 5), (5, 6), (6, 7), (7, 8)]
     fig, ax = plt.subplots(figsize=(10.5, 3.6))
@@ -440,8 +444,7 @@ def fig_multiobjective(tables, out):
     p = r[r["pareto"]]
     ax[0].scatter(p["detour_pct"], p["drop_c"], s=120, facecolors="none",
                   edgecolors=C[1], linewidths=0.8, label="Pareto-optimal", zorder=1)
-    ax[0].axhline(1.0, color=C[1], ls="--", lw=1, label="1 °C threshold")
-    ax[0].axvline(30, color="#9a9a9a", ls=":", lw=1)
+    ax[0].axvline(30, color="#9a9a9a", ls=":", lw=1, label="old 1.3× cap (reference only)")
     xmax = 150
     off = int((r["detour_pct"] > xmax).sum())
     ax[0].set_xlim(-4, xmax)
