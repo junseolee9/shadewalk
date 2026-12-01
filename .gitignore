@@ -5,3 +5,10 @@ __pycache__/
 .env
 .venv/
 data/cache/osm/
+
+# LaTeX build files
+reports/paper/*.aux
+reports/paper/*.bbl
+reports/paper/*.blg
+reports/paper/*.log
+reports/paper/*.out

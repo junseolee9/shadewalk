@@ -33,6 +33,7 @@ from Satellite Land Surface Temperature}}
 }
 \date{}
 
+\setlength{\emergencystretch}{3em}
 \begin{document}
 \maketitle
 
@@ -591,7 +592,7 @@ granule's temperature level. Spatial blocking --- the standard remedy --- does n
 this, because the leak runs along the time axis.
 
 Our own earlier pipeline, before this analysis, reported $R^2 = 0.891$ on absolute LST
-(\texttt{models/metrics\_v0.json}: five features, an unconstrained forest, and a single
+(\texttt{models/\allowbreak metrics\_v0.json}: five features, an unconstrained forest, and a single
 \num{20}\,\% spatial block holdout with no date held out --- the naive configuration, on the
 table as it stood before the cloud filters of Section~\ref{sec:fusion}). We report it here
 as a cautionary data point rather than as a result.
@@ -858,7 +859,7 @@ leaky random-split $R^2$, shown to expose features that only help a model recogn
 it has seen.}
 \label{tab:ablation}
 \small
-\begin{tabular}{lrrrrrr}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrr}
 \toprule
 Features & $n$ & Strict $R^2$ & Pairwise (\%) & Leave-one-date-out $R^2$ & Random $R^2$ & Urban pairwise (\%) \\
 \midrule
@@ -876,7 +877,7 @@ $+$ buildings        & 9  & $0.319 \pm 0.036$ & 71.5 & 0.387 & 0.509 & 72.3 \\
 $+$ buildings, airtemp\_x, terrain & 20 & $\mathbf{0.386 \pm 0.034}$ & \textbf{74.9} & \textbf{0.470} & 0.548 & 71.4 \\
 all except airtemp\_x, terrain     & 24 & $0.172 \pm 0.179$ & 71.0 & 0.365 & 0.557 & 69.5 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{Raw weather and sun position leak.} Added directly, both lower strict $R^2$ ---
@@ -1105,7 +1106,7 @@ eligible). ``Break-even'' is the cooling a route needs per \SI{10}{\percent} of 
 to be preferred.}
 \label{tab:coolweights}
 \small
-\begin{tabular}{rrrrrr}
+\resizebox{\textwidth}{!}{\begin{tabular}{rrrrrr}
 \toprule
 Heat weight $w$ & Break-even (\si{\celsius}/10\,\%) & Rerouted (\%) & Mean cooling (\si{\celsius}) &
 Mean detour (\%) & Max detour (\%) \\
@@ -1119,7 +1120,7 @@ Mean detour (\%) & Max detour (\%) \\
 0.8 & 0.04 & 98.7 & 1.42 & 94.7  & 280.5 \\
 1.0 & 0.00 & 98.7 & 1.46 & 117.6 & 280.5 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Results: do the model and the satellite rank routes the same way?}
@@ -1250,7 +1251,7 @@ the 13 dates with at least \num{20} pair--scenes. The control gives each scene a
 scene's covariates.}
 \label{tab:dateaware}
 \small
-\begin{tabular}{lrrrr}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrr}
 \toprule
 Variant & LODO $R^2$ & Route pairwise (\%) & Route top-1 (\%) & Captured (\%) \\
 \midrule
@@ -1263,7 +1264,7 @@ Control: covariates shuffled across dates & $0.355 \pm 0.269$ & --- & --- & --- 
 \midrule
 \emph{Date-blind ceiling} & --- & --- & \emph{69.3} & --- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 The answer is almost nothing. Only the two-part model improves at all, and by
@@ -1369,7 +1370,7 @@ filters re-applied one at a time (stratified sample), and the four weightings wi
 filters.}
 \label{tab:routes}
 \small
-\begin{tabular}{lrrrrrr}
+\resizebox{\textwidth}{!}{\begin{tabular}{lrrrrrr}
 \toprule
 & Available (\si{\celsius}) & Cooling (\si{\celsius}) & Peak (\si{\celsius}) &
 Canopy gain (pp) & Detour (\%) & Changed (\%) \\
@@ -1398,7 +1399,7 @@ heat-led (0.4/0.3/0.3) & --- & 0.289 & --- & --- & 21.4 & 65.6 \\
 shade-led (0.2/0.6/0.2) & --- & 0.278 & --- & --- & 24.6 & 73.3 \\
 heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \paragraph{The weights now decide.}
