@@ -782,7 +782,9 @@ empirically it does not: $0.350$ against $0.348$ is inside a single fold's sprea
 of year actively hurts ($0.255$), behaving as another scene identifier in a sample with 18
 dates. Since the router consumes the anomaly model, our shipped feature set stays as it is;
 the gain belongs to a different task, which we now state explicitly rather than leaving the
-reader to assume the model forecasts a given afternoon.
+reader to assume the model forecasts a given afternoon. Weather can still help the anomaly
+target if it enters through a variable that changes across the scene, which
+Section~\ref{sec:ablation} tests.
 
 \paragraph{Resolution: what \SI{70}{\metre} can and cannot be replaced with.}
 The same section of the review asks for roughly \SI{10}{\metre} thermal data. No free
@@ -795,7 +797,120 @@ across 18 dates. The realistic path is \emph{statistical downscaling}: regress
 indices) within each scene and apply the fit at \SI{10}{\metre}, which is the standard
 TsHARP-style approach and would at least separate a tree-lined sidewalk from the roadway
 beside it. We list this in Section~\ref{sec:remaining} rather than claiming it here,
-because a downscaled product must be validated before it can carry a routing claim.
+because a downscaled product must be validated before it can carry a routing claim. What
+we \emph{can} test is the input side: whether \SI{10}{\metre} land-cover and canopy
+\emph{features} help predict \SI{70}{\metre} temperature. They do not
+(Section~\ref{sec:ablation}).
+
+\subsection{Results: what further features add}
+\label{sec:ablation}
+
+Table~\ref{tab:dynamic} added scene-level weather directly and found it cannot help the
+anomaly target. The review's two suggestions --- time-varying conditions and finer data ---
+leave two better-posed questions: can weather enter through an \emph{interaction} with a
+variable that does change across a scene, and do finer rasters carry information the
+\SI{100}{\metre} neighbourhood means miss? We test seven feature groups, each added to the
+six base features, under exactly the protocol of Sections~\ref{sec:splits}
+and~\ref{sec:robustness}: the
+granule-stratified \num{59954}-row subsample, the strict spatial\,$+$\,temporal 3-fold
+split, the anomaly target and the shipped forest hyperparameters. Every column is a function
+of location, overpass time, static rasters or weather, never of LST.
+
+\begin{itemize}
+  \item \textbf{airtemp}: ERA5 2\,m air temperature and daily maximum, shortwave radiation,
+    humidity and wind at the scene's date and hour (Open-Meteo archive, \SI{0.25}{\degree}
+    grid).
+  \item \textbf{solar}: sun elevation and azimuth at the overpass.
+  \item \textbf{airtemp\_x}: canopy and imperviousness each multiplied by air temperature and
+    by shortwave radiation --- ``does shade cool more on a hot, bright day''.
+  \item \textbf{terrain}: slope, aspect (as eastness and northness), topographic position at
+    \SI{500}{\metre} and \SI{2}{\kilo\metre}, and the cosine of the sun's incidence angle
+    on the \SI{70}{\metre} slope at the overpass, raw and relative to flat ground.
+  \item \textbf{canopy\_hr}: LA County 2024 tree canopy at \SI{10}{\metre}
+    \citep{lacounty_landcover}, averaged over \SI{35}{\metre}, \SI{75}{\metre} and
+    \SI{150}{\metre} windows.
+  \item \textbf{landcover}: the county's 2017 \SI{10}{\metre} land cover
+    \citep{lacounty_landcover} as fractions of
+    roads, buildings, other paving, grass and shrub, and bare ground.
+  \item \textbf{buildings}: footprint cover, mean height and count within \SI{100}{\metre},
+    from the county's 2020 building outlines \citep{lacounty2023lariac}.
+\end{itemize}
+
+These runs use a later release of the NLCD canopy raster than the one behind the
+\num{0.348} quoted elsewhere, so the base row here (\num{0.317}) is the reference for every
+comparison in this subsection; ECOSTRESS inputs are identical.
+
+\begin{table}[H]
+\centering
+\caption{Feature groups added to the six base features, random forest, strict
+spatial\,$+$\,temporal split, $\Delta$LST target (\texttt{results/feature\_ablation.csv}).
+``Pairwise'' is the share of held-out pixel pairs within a scene ranked in the right order;
+``Urban'' re-scores the same predictions on held-out pixels with at least
+\SI{20}{\percent} impervious cover (\SI{27}{\percent} of rows, 24 scenes); ``Random'' is the
+leaky random-split $R^2$, shown to expose features that only help a model recognise scenes
+it has seen.}
+\label{tab:ablation}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Features & $n$ & Strict $R^2$ & Pairwise (\%) & Leave-one-date-out $R^2$ & Random $R^2$ & Urban pairwise (\%) \\
+\midrule
+base                 & 6  & $0.317 \pm 0.032$ & 71.3 & 0.390 & 0.509 & 71.7 \\
+\midrule
+$+$ airtemp          & 11 & $0.192 \pm 0.146$ & 71.6 & 0.347 & 0.557 & 69.4 \\
+$+$ solar            & 8  & $0.276 \pm 0.077$ & 71.3 & 0.384 & 0.540 & 69.4 \\
+$+$ airtemp\_x       & 10 & $0.332 \pm 0.039$ & 71.7 & 0.411 & 0.509 & 71.2 \\
+$+$ terrain          & 13 & $0.374 \pm 0.034$ & 74.7 & 0.459 & 0.542 & 71.8 \\
+\midrule
+$+$ canopy\_hr (\SI{10}{\metre}) & 9  & $0.315 \pm 0.032$ & 71.4 & 0.390 & 0.503 & 71.8 \\
+$+$ landcover (\SI{10}{\metre})  & 11 & $0.312 \pm 0.031$ & 71.2 & 0.390 & 0.505 & 71.9 \\
+$+$ buildings        & 9  & $0.319 \pm 0.036$ & 71.5 & 0.387 & 0.509 & 72.3 \\
+\midrule
+$+$ buildings, airtemp\_x, terrain & 20 & $\mathbf{0.386 \pm 0.034}$ & \textbf{74.9} & \textbf{0.470} & 0.548 & 71.4 \\
+all except airtemp\_x, terrain     & 24 & $0.172 \pm 0.179$ & 71.0 & 0.365 & 0.557 & 69.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Raw weather and sun position leak.} Added directly, both lower strict $R^2$ ---
+air temperature by \num{0.125}, with a fold spread four times the base --- while
+\emph{raising} random-split $R^2$. They are near-constant within a scene, so the forest uses
+them to recognise the day, which helps when that day is in training and hurts when it is
+not. This repeats Table~\ref{tab:dynamic} on a richer weather set.
+
+\paragraph{Weather helps through interactions, a little.} Multiplied by canopy or
+imperviousness the same weather varies pixel by pixel and can express ``trees cool more on
+hot, bright days'': strict $R^2$ rises \num{0.015} with no rise in random-split $R^2$, and
+leave-one-date-out $R^2$ by \num{0.021}. The linear model, which cannot form interactions on
+its own, gains more ($0.244 \to 0.264$). This is the form in which the review's daily
+temperature suggestion is useful for the anomaly target.
+
+\paragraph{Terrain is the largest gain.} Sun incidence on the slope at the overpass, with
+slope, aspect and topographic position, raises strict $R^2$ by \num{0.057} and pairwise
+accuracy by \num{3.4} points on its own. Combined with buildings and the interactions it
+reaches $R^2 = 0.386$ and \SI{74.9}{\percent} pairwise accuracy; a paired per-scene bootstrap
+against base on the same held-out pairs gives $+3.6$ points (\SI{95}{\percent} CI
+$+2.5$ to $+4.8$), better in 49 of 62 scenes. Refit on the full table the combined model
+reaches $R^2 = 0.399 \pm 0.005$ against $0.320 \pm 0.014$ for the base features on the
+same raster. Sun-facing slopes heat faster than shaded ones, and a timestamp alone cannot
+say which slope faces the sun.
+
+\paragraph{Finer land data add nothing.} The \SI{10}{\metre} canopy at three window sizes
+and the \SI{10}{\metre} land-cover fractions change strict $R^2$ by less than
+\num{0.005} and pairwise accuracy by less than \num{0.2} points. The target is a
+\SI{70}{\metre} pixel; once \SI{100}{\metre} neighbourhood means describe its surroundings,
+finer detail about what lies inside it has little left to explain. Finer inputs cannot
+substitute for a finer target, which is why the useful version of the review's
+\SI{10}{\metre} suggestion is the downscaling above.
+
+\paragraph{None of it helps where people walk.} Every gain comes from outside the city. On
+urban held-out pixels pairwise accuracy is \SIrange{71.2}{72.3}{\percent} for every
+configuration that does not leak, against \SI{71.7}{\percent} for base; terrain moves it by
+\num{0.1} points and the combined model by $-0.3$. About half the training pixels lie in the
+San Gabriel Mountains, where slope and sun angle dominate; the basin is flat. We therefore
+keep the six-feature model for routing: the combined model is better at the task the
+benchmark scores, but not at the comparison the router makes, and it would need live
+weather and sun position at request time, which the router does not yet compute.
 
 \subsection{Results: robustness checks}
 \label{sec:robust-results}
@@ -1590,7 +1705,10 @@ All results in this report are produced by scripts in the project repository:
 \texttt{clip\_rasters.py} (raster preparation), \texttt{build\_features.py} (derived rasters),
 \texttt{build\_dataset.py} (data fusion, Table~\ref{tab:funnel}), \texttt{train.py} (shipped
 model), \texttt{experiments.py} (Tables~\ref{tab:features} and~\ref{tab:models}),
-\texttt{robustness.py} (Section~\ref{sec:robust-results}), \texttt{evaluate\_routes.py}
+\texttt{robustness.py} (Section~\ref{sec:robust-results}), \texttt{fetch\_layers.py},
+\texttt{add\_features.py} and \texttt{feature\_ablation.py} (Section~\ref{sec:ablation}; the
+first downloads the county rasters and the weather, the second joins the feature groups,
+the third runs Table~\ref{tab:ablation}), \texttt{evaluate\_routes.py}
 (Section~\ref{sec:routes}; \texttt{--filtered} reproduces the old hard filters),
 \texttt{coolest\_routes.py} (Section~\ref{sec:coolest}; \texttt{--stage graphs} downloads the
 OpenStreetMap networks, \texttt{--stage score} needs the granules, which
