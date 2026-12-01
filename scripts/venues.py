@@ -190,7 +190,48 @@ class CacheOnly:
         raise RuntimeError("offline: no API calls")
 
 
-def merge_manual_venues(venues, path, bbox, min_sep_m=200.0):
+def rebuild_lists(cfg, provider, venues_csv, pairs_csv):
+    """Recreate venues.csv and the venue pair list from the route cache.
+
+    Both files are git-ignored and were lost between machines. Everything the downstream
+    scripts need survives elsewhere: trip number, design, venue, straight-line distance and
+    origin canopy are in reports/tables/venue_routes.csv, and start/end points are the first
+    and last coordinates of each cached route. The router snaps endpoints to the street
+    network, so a venue's point becomes the street point its trips end on (a few metres from
+    the original geocoded point) and is labelled as such.
+    """
+    tables = cfg.path("reports", "tables_dir")
+    src = tables / "venue_routes.csv"
+    if not src.exists():
+        src = tables / "venue_routes_filtered.csv"
+    vr = (pd.read_csv(src).drop_duplicates("pair")
+            [["pair", "kind", "venue", "straight_km", "mean_canopy_100m"]].sort_values("pair"))
+    cache = cfg.path("data", "dataset_csv").parent.parent / "cache" / "routes" / provider / "venues"
+    rows = []
+    for _, p in vr.iterrows():
+        f = cache / f"pair_{int(p['pair']):04d}.json"
+        d = json.loads(f.read_text()) if f.exists() else {}
+        if d.get("error") or not d.get("routes"):
+            log.warning("  pair %d: no cached route, dropped", p["pair"])
+            continue
+        c = d["routes"][0]["coords"]
+        rows.append({"pair": int(p["pair"]), "kind": p["kind"], "venue": p["venue"],
+                     "start_lon": c[0][0], "start_lat": c[0][1],
+                     "end_lon": c[-1][0], "end_lat": c[-1][1],
+                     "straight_km": p["straight_km"], "mean_canopy_100m": p["mean_canopy_100m"]})
+    pairs = pd.DataFrame(rows)
+    ends = pairs.round({"end_lon": 6, "end_lat": 6})
+    venues = (ends.groupby("venue")[["end_lon", "end_lat"]]
+                  .agg(lambda s: s.mode().iloc[0]).reset_index()
+                  .rename(columns={"end_lon": "lon", "end_lat": "lat"}))
+    venues.insert(1, "geocoder_label", "rebuilt from route cache (street-snapped endpoint)")
+    venues.to_csv(venues_csv, index=False)
+    pairs.to_csv(pairs_csv, index=False)
+    log.info("rebuilt %d venues and %d trips from %s and the route cache",
+             len(venues), len(pairs), src.name)
+
+
+def merge_manual_venues(venues, path, bbox, min_sep_m=100.0):
     """Add hand-placed venues (data/la28_venues.csv) to the geocoded list.
 
     A row is used only if it is marked verified=yes (someone checked the point on a map),
@@ -214,8 +255,8 @@ def merge_manual_venues(venues, path, bbox, min_sep_m=200.0):
             why = "no coordinates"
         elif not bbox.contains(np.array([r["lon"]]), np.array([r["lat"]]))[0]:
             why = "outside the ECOSTRESS box"
-        elif len(out) and np.min(haversine(r["lon"], r["lat"], out["lon"].to_numpy(),
-                                           out["lat"].to_numpy())) < min_sep_m:
+        elif len(out) and np.min(haversine(r["lon"], r["lat"], out["lon"].to_numpy(float),
+                                           out["lat"].to_numpy(float))) < min_sep_m:
             why = f"within {min_sep_m:.0f} m of an existing venue"
         if why:
             log.info("  manual %-40s skipped: %s", name, why)
@@ -266,6 +307,9 @@ def main():
     ap.add_argument("--manual-venues", default=str(MANUAL_VENUES),
                     help="CSV of hand-placed venues; only rows with verified=yes inside the "
                          "box are added ('' to disable)")
+    ap.add_argument("--rebuild-lists", action="store_true",
+                    help="recreate venues.csv and the venue pair list from the route cache "
+                         "and reports/tables/venue_routes.csv (they are not in git)")
     ap.add_argument("--min-trips-per-venue", type=int, default=0,
                     help="append near-venue trips until every venue has at least this many "
                          "(new trips need API calls; the existing pair indices are kept)")
@@ -293,6 +337,9 @@ def main():
         router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
 
     venues_csv = base / "venues.csv"
+    pairs_path = base / f"venue_pairs_{args.provider}.csv"
+    if args.rebuild_lists:
+        rebuild_lists(cfg, args.provider, venues_csv, pairs_path)
     # freeroute has no geocoding endpoint; ORS is only needed if the venue list is not cached
     venues = geocode_venues(cfg, None if venues_csv.exists() else ORSClient(cfg), venues_csv)
     log.info("%d geocoded venues inside the box", len(venues))
@@ -303,7 +350,6 @@ def main():
     heat.to_csv(tables / "venue_heat.csv", index=False)
     log.info("\n%s", heat.to_string(index=False))
 
-    pairs_path = base / f"venue_pairs_{args.provider}.csv"
     rng = np.random.default_rng(cfg["preprocess"]["random_seed"])
     if pairs_path.exists():
         pairs = pd.read_csv(pairs_path)

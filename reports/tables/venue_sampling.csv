@@ -1,0 +1,18 @@
+venue,trips_planned,near_venue,sampled_origin,top_up,median_straight_km,median_origin_canopy,trips_scored,low_sample
+BMO Stadium Los Angeles,8,2,6,0,2.524,0.755,8,False
+Crypto.com Arena Los Angeles,14,2,12,0,2.327,0.48,14,False
+Dodger Stadium Los Angeles,16,2,14,0,2.009,1.43,16,False
+Drake Stadium UCLA Los Angeles,4,2,2,0,1.654,18.715,4,True
+Exposition Park Los Angeles,6,2,4,0,2.733,3.98,6,False
+Galen Center Los Angeles,8,2,6,0,1.973,0.51,8,False
+Intuit Dome Inglewood,10,2,8,0,2.139,2.03,10,False
+Kia Forum Inglewood,7,2,5,0,2.311,2.2,7,False
+Los Angeles Convention Center,5,2,3,0,1.621,0.53,5,False
+Los Angeles Memorial Coliseum,2,2,0,0,2.236,1.895,2,True
+Pauley Pavilion Los Angeles,9,2,7,0,1.766,16.29,9,False
+Riviera Country Club Pacific Palisades,5,2,3,0,2.062,11.37,5,False
+Rose Bowl Pasadena,14,2,12,0,1.845,9.96,14,False
+Santa Monica Beach,3,2,1,0,1.79,1.0,3,True
+Sepulveda Basin Recreation Area Los Angeles,10,2,8,0,1.746,4.165,10,False
+SoFi Stadium Inglewood,3,2,1,0,1.549,0.82,3,True
+Venice Beach Los Angeles,10,2,8,0,1.948,5.05,10,False

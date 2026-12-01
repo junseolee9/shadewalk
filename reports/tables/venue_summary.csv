@@ -1,18 +1,18 @@
 venue,trip_hours,candidates,canopy,available,eligible_available,cooling,changed,obs_dlst_c,n_scenes,canopy_100m
-BMO Stadium Los Angeles,24,7.625,0.829,0.179,0.074,0.0,0.0,-1.181,9,2.37
-Crypto.com Arena Los Angeles,42,8.0,0.998,0.356,0.302,0.0,0.0,-1.102,9,0.0
-Dodger Stadium Los Angeles,48,7.188,2.463,0.525,0.271,0.0,0.0,2.922,9,3.27
-Drake Stadium UCLA Los Angeles,12,6.5,21.215,1.224,0.303,0.0,0.0,-6.965,8,9.96
-Exposition Park Los Angeles,18,7.833,3.447,0.22,0.22,0.0,0.0,0.918,10,0.2
-Galen Center Los Angeles,24,8.0,1.269,0.146,0.105,0.0,0.0,-0.208,10,0.61
-Intuit Dome Inglewood,30,7.6,2.788,0.082,0.069,0.0,0.0,-1.928,10,0.0
-Kia Forum Inglewood,21,7.0,2.813,0.434,0.129,0.0,0.0,-0.665,10,0.0
-Los Angeles Convention Center,15,8.0,0.53,0.106,0.07,0.0,0.0,-0.218,9,0.0
-Los Angeles Memorial Coliseum,6,8.0,1.895,0.228,0.182,0.0,0.0,-1.531,10,1.35
-Pauley Pavilion Los Angeles,27,7.667,14.938,1.302,0.71,0.427,0.259,-5.072,8,3.24
-Riviera Country Club Pacific Palisades,15,7.6,17.87,0.232,0.142,0.0,0.0,-8.596,9,5.12
-Rose Bowl Pasadena,42,6.929,12.49,0.794,0.276,0.0,0.0,3.788,9,3.1
-Santa Monica Beach,9,8.0,1.267,0.173,0.101,0.0,0.0,-6.7,9,0.24
-Sepulveda Basin Recreation Area Los Angeles,30,6.9,4.056,0.292,0.229,0.0,0.0,5.175,9,2.12
-SoFi Stadium Inglewood,9,8.0,1.417,0.266,0.206,0.0,0.0,-4.298,10,0.04
-Venice Beach Los Angeles,30,7.8,4.5,0.115,0.085,0.0,0.0,-5.815,9,0.0
+BMO Stadium Los Angeles,24,7.625,0.829,0.231,0.231,0.153,0.667,-0.675,9,0.49
+Crypto.com Arena Los Angeles,42,8.0,0.998,0.323,0.323,0.273,0.833,-0.851,9,0.0
+Dodger Stadium Los Angeles,48,7.188,2.463,0.529,0.529,0.497,0.646,3.438,9,4.02
+Drake Stadium UCLA Los Angeles,12,6.5,21.215,1.422,1.422,1.254,1.0,-7.331,8,5.02
+Exposition Park Los Angeles,18,7.833,3.447,0.247,0.247,0.236,1.0,0.926,10,0.24
+Galen Center Los Angeles,24,8.0,1.269,0.168,0.168,0.087,0.875,-0.241,10,0.0
+Intuit Dome Inglewood,30,7.6,2.788,0.075,0.075,0.042,0.733,-1.89,10,0.0
+Kia Forum Inglewood,21,7.0,2.813,0.441,0.441,0.302,0.905,-0.923,10,0.0
+Los Angeles Convention Center,15,8.0,0.53,0.088,0.088,0.05,0.6,-0.218,9,0.0
+Los Angeles Memorial Coliseum,6,8.0,1.895,0.232,0.232,0.211,1.0,-0.675,10,0.53
+Pauley Pavilion Los Angeles,27,7.667,14.938,1.247,1.247,1.13,0.778,-5.198,8,3.0
+Riviera Country Club Pacific Palisades,15,7.6,17.87,0.205,0.205,0.138,0.8,-8.052,8,9.16
+Rose Bowl Pasadena,42,6.929,12.49,0.759,0.759,0.608,0.857,3.788,9,1.47
+Santa Monica Beach,9,8.0,1.267,0.107,0.107,-0.035,0.333,-6.7,9,0.14
+Sepulveda Basin Recreation Area Los Angeles,30,6.9,4.056,0.278,0.278,0.246,0.9,5.086,9,1.04
+SoFi Stadium Inglewood,9,8.0,1.417,0.298,0.298,0.216,0.667,-3.543,10,1.04
+Venice Beach Los Angeles,30,7.8,4.5,0.121,0.121,0.041,0.8,-5.814,9,0.0
