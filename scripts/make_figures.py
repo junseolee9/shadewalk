@@ -512,6 +512,152 @@ def fig_multiobjective(tables, out):
              n_front.mean(), r.groupby(["source", "pair", "hour"]).size().mean())
 
 
+def fig_venue_multiobjective(tables, out, cap=1.3):
+    """The venue trips as a multi-objective problem, on the *observed* June--July surface.
+
+    Same layout and conventions as fig_multiobjective (tradeoff surface, parallel
+    coordinates, radial plots), but every candidate is scored on ECOSTRESS rather than the
+    model, the parallel coordinates carry the model's prediction next to the observation,
+    and the radial plots show one representative trip per intervention class.
+    Needs venue_route_exposure.csv / venue_trip_exposure.csv / venue_priority.csv
+    (scripts.venue_exposure); observed_vs_predicted_routes.csv is optional.
+    """
+    need = ["venue_route_exposure.csv", "venue_trip_exposure.csv", "venue_priority.csv"]
+    if not all((tables / n).exists() for n in need):
+        log.info("  (skipped venue_multiobjective: run scripts.venue_exposure first)")
+        return
+    r = pd.read_csv(tables / need[0])
+    tr = pd.read_csv(tables / need[1]).set_index("pair")
+    pri = pd.read_csv(tables / need[2])
+    r = r[r["pair"].isin(tr.index)].dropna(subset=["mean_dlst_c"]).copy()
+    pf = tables / "observed_vs_predicted_routes.csv"
+    has_pred = pf.exists()
+    if has_pred:
+        p = pd.read_csv(pf)
+        p = p[p["mode"] == "venues"].groupby(["pair", "route"])["pred_dlst_c"].mean()
+        r = r.merge(p.rename("pred_dlst_c"), left_on=["pair", "route"], right_index=True,
+                    how="left")
+        has_pred = r["pred_dlst_c"].notna().mean() > 0.5
+
+    short_m = r["pair"].map(tr["shortest_m"])
+    r["detour_pct"] = 100 * (r["distance_m"] / short_m - 1)
+    r["drop_c"] = r["pair"].map(tr["shortest_dlst_c"]) - r["mean_dlst_c"]
+    r["status"] = "ok"
+    r.loc[r["detour_pct"] > 100 * (cap - 1) + 1e-6, "status"] = "beyond cap"
+    r.loc[r["route"] == r["pair"].map(tr["coolest_route"]), "status"] = "coolest in cap"
+    r.loc[r["route"] == r["pair"].map(tr["shortest_route"]), "status"] = "shortest"
+    front = np.zeros(len(r), dtype=bool)
+    for _, g in r.groupby("pair"):
+        cost = np.column_stack([g["mean_dlst_c"], g["distance_m"], -g["canopy_pct"]])
+        front[r.index.get_indexer(g.index)] = _pareto_mask(cost)
+    r["pareto"] = front
+    col_of = {"coolest in cap": C[2], "shortest": C[7], "beyond cap": "#c9c9c9", "ok": C[0]}
+
+    fig = plt.figure(figsize=(13, 8.4))
+    gs = fig.add_gridspec(2, 6, height_ratios=[1, 1.05])
+    ax_a, ax_b = fig.add_subplot(gs[0, 0:3]), fig.add_subplot(gs[0, 3:6])
+
+    # (a) tradeoff surface
+    styles = {"shortest": ("o", C[7], "shortest (default walk)"),
+              "coolest in cap": ("*", C[2], f"coolest within {cap:g}×"),
+              "ok": ("o", C[0], "other candidate"),
+              "beyond cap": ("x", "#9a9a9a", f"beyond {cap:g}×")}
+    for st, (m, col, lab) in styles.items():
+        s = r[r["status"] == st]
+        if not s.empty:
+            ax_a.scatter(s["detour_pct"], s["drop_c"], marker=m, s=70 if m == "*" else 18,
+                         c=col, alpha=0.75, label=lab, zorder=3 if m == "*" else 2)
+    pp = r[r["pareto"]]
+    ax_a.scatter(pp["detour_pct"], pp["drop_c"], s=120, facecolors="none", edgecolors=C[1],
+                 linewidths=0.8, label="Pareto-optimal", zorder=1)
+    ax_a.axvline(100 * (cap - 1), color="#9a9a9a", ls=":", lw=1,
+                 label=f"{cap:g}× cap (defines reachable cooling)")
+    ax_a.axhline(0, color="#777777", lw=0.8)
+    xmax = 150
+    off = int((r["detour_pct"] > xmax).sum())
+    ax_a.set_xlim(-4, xmax)
+    if off:
+        ax_a.annotate(f"{off} candidates beyond {xmax}%\n(max {r['detour_pct'].max():.0f}%)",
+                      (0.97, 0.04), xycoords="axes fraction", ha="right", fontsize=6.4,
+                      color="#666666")
+    ax_a.set_xlabel("detour over shortest route (%)")
+    ax_a.set_ylabel("observed cooling vs shortest (°C)")
+    ax_a.set_title(f"(a) tradeoff surface, {r['pair'].nunique()} venue trips, "
+                   f"{len(r)} candidates (observed June–July)", fontsize=9.5)
+    ax_a.legend(fontsize=6.4, loc="upper right", framealpha=0.9)
+
+    # (b) parallel coordinates, predicted and observed side by side
+    crit = (["pred_dlst_c"] if has_pred else []) + ["mean_dlst_c", "distance_m", "canopy_pct"]
+    labels = ((["model-predicted\ntemperature"] if has_pred else [])
+              + ["observed\ntemperature", "distance", "canopy\n(higher better)"])
+    trips = list(r.groupby("pair"))
+    rng_ = np.random.default_rng(0)
+    sample = [trips[i] for i in rng_.choice(len(trips), min(40, len(trips)), replace=False)]
+    xs = np.arange(len(crit))
+    alpha_of = {"ok": 0.45, "beyond cap": 0.3, "shortest": 0.85, "coolest in cap": 0.9}
+    for _, g in sample:
+        v = g[crit].to_numpy(dtype=float)
+        span = v.max(0) - v.min(0)
+        n = np.where(span > 1e-9, (v - v.min(0)) / np.where(span > 1e-9, span, 1), 0.5)
+        n[:, -1] = 1 - n[:, -1]                    # canopy: plot as "lower is better"
+        for row, st in zip(n, g["status"]):
+            if np.isnan(row).any():
+                continue
+            ax_b.plot(xs, row, color=col_of[st], alpha=alpha_of[st],
+                      lw=1.6 if st == "coolest in cap" else 0.7,
+                      zorder=3 if st == "coolest in cap" else 2)
+    ax_b.set_xticks(xs)
+    ax_b.set_xticklabels(labels, fontsize=7.5)
+    ax_b.set_ylabel("normalised within candidate set\n(0 = best)")
+    ax_b.set_title(f"(b) parallel coordinates, {len(sample)} sampled venue trips"
+                   + ("\n(lines that stay level across the first two axes: model and "
+                      "satellite agree)" if has_pred else ""), fontsize=9.5)
+    ax_b.grid(axis="x", alpha=0.4)
+
+    # (c-e) one representative trip per intervention class, as radial plots
+    classes = ["shade infrastructure", "cool-route wayfinding + shade", "lower priority"]
+    ok = pri[~pri["low_sample"].astype(bool)]
+    ang = np.linspace(0, 2 * np.pi, 4, endpoint=False)
+    for k, cls in enumerate(classes):
+        axr = fig.add_subplot(gs[1, 2 * k:2 * k + 2], polar=True)
+        cand = ok[ok["priority_class"] == cls].sort_values("approach_dlst_c", ascending=False)
+        if cand.empty:
+            axr.set_title(f"({'cde'[k]}) {cls}: no venue", fontsize=8.5)
+            axr.set_xticks([])
+            axr.set_yticks([])
+            continue
+        venue = cand.iloc[0]["venue"]
+        vt = tr[tr["venue"] == venue]
+        mean_reach = vt["reachable_cooling_c"].mean()
+        pair = int((vt["reachable_cooling_c"] - mean_reach).abs().idxmin())   # typical trip
+        g = r[r["pair"] == pair].sort_values("distance_m")
+        v = g[["mean_dlst_c", "distance_m", "canopy_pct", "hot_share"]].to_numpy(dtype=float)
+        span = v.max(0) - v.min(0)
+        n = np.where(span > 1e-9, 1 - (v - v.min(0)) / np.where(span > 1e-9, span, 1), 0.5)
+        n[:, 2] = 1 - n[:, 2]                      # canopy: more is better
+        for row, name, st in zip(n, g["route"], g["status"]):
+            vals = np.r_[row, row[0]]
+            axr.plot(np.r_[ang, ang[0]], vals, color=col_of[st],
+                     lw=1.8 if st in ("coolest in cap", "shortest") else 0.9,
+                     label=f"{name} ({st})")
+            axr.fill(np.r_[ang, ang[0]], vals, color=col_of[st], alpha=0.06)
+        axr.set_xticks(ang)
+        axr.set_xticklabels(["cooler", "shorter", "more canopy", "fewer hot\nstretches"],
+                            fontsize=7)
+        axr.set_yticklabels([])
+        short = venue.replace(" Los Angeles", "").replace(" Recreation Area", "")
+        row = tr.loc[pair]
+        axr.set_title(f"({'cde'[k]}) {cls}: {short}\ntrip {pair}, "
+                      f"{row['reachable_cooling_c']:+.2f} °C reachable, "
+                      f"approach {row['shortest_dlst_c']:+.1f} °C", fontsize=8)
+        axr.legend(fontsize=5.6, loc="upper right", bbox_to_anchor=(1.42, 1.12))
+    save(fig, out, "venue_multiobjective.png")
+
+    n_front = r.groupby("pair")["pareto"].sum()
+    log.info("  venue trips: Pareto-optimal candidates per trip: mean %.2f of %.2f",
+             n_front.mean(), r.groupby("pair").size().mean())
+
+
 def fig_venues(tables, out):
     """Venue heat against the cooling a router could actually reach there."""
     f, g = tables / "venue_summary.csv", tables / "venue_routes.csv"
@@ -674,6 +820,7 @@ def main():
              "multiobjective": lambda: fig_multiobjective(tables, out),
              "observed_vs_predicted": lambda: fig_observed_vs_predicted(tables, out),
              "venues": lambda: fig_venues(tables, out),
+             "venue_multiobjective": lambda: fig_venue_multiobjective(tables, out),
              "per_date": lambda: fig_per_date(tables, out)}
     if args.only and set(args.only) <= set(cheap):
         for name in args.only:

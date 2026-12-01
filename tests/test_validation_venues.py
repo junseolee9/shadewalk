@@ -220,3 +220,7 @@ def test_scripts_end_to_end(project, tmp_path, monkeypatch):  # noqa: F811
     assert samp.loc[0, "near_venue"] == 2 and samp.loc[0, "sampled_origin"] == 1
     assert len(pd.read_csv(tables / "venue_hotspots.csv")) >= 1
     assert (tmp_path / "figures" / "venue_priority.png").exists()
+
+    from scripts.make_figures import fig_venue_multiobjective
+    fig_venue_multiobjective(tables, tmp_path / "figures")
+    assert (tmp_path / "figures" / "venue_multiobjective.png").exists()
