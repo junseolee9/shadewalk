@@ -1,0 +1,208 @@
+% =====================================================================
+% DRAFT (Sinchana) -- text for the validation and Olympic-venue sections.
+% Not \input by main.tex yet. Numbers marked \tbd{} are filled from the
+% tables named next to them once the scripts are run on the real data:
+%   python -m scripts.observed_vs_predicted      -> observed_vs_predicted_summary.csv
+%   python -m scripts.venues --offline           -> venue_heat.csv, venue_summary.csv
+%   python -m scripts.venue_exposure             -> venue_priority.csv, venue_trip_exposure.csv,
+%                                                   venue_hotspots.csv, venue_sampling.csv
+% Paste each block into the matching section of main.tex and delete this header.
+% =====================================================================
+\providecommand{\tbd}[1]{\textbf{[TBD #1]}}
+
+% ---------------------------------------------------------------------
+% (1) Replaces the method paragraph of Section "do the model and the
+%     satellite rank routes the same way?" (sec:obsvspred)
+% ---------------------------------------------------------------------
+\paragraph{Method.}
+Each cached candidate route is scored twice: once with the model, evaluated at the scene's
+own overpass hour, and once on the observed ECOSTRESS scene, sampled every
+\SI{50}{\metre} with the masks of Section~\ref{sec:fusion} and the scene mean subtracted, so
+both are within-scene anomalies. A candidate enters a comparison only if at least
+\SI{60}{\percent} of its sample points fall on valid pixels, and a pair enters only if at
+least two candidates do. Following the review, the comparison is restricted to the June--July
+evaluation period and extended from the \num{61} stratified and cross-stratum pairs to the
+\num{134} Olympic-venue trips, whose candidate sets are larger (up to eight routes), giving
+\tbd{N} pair--scene comparisons over \tbd{P} pairs and \tbd{S} scenes
+(\texttt{observed\_vs\_predicted\_summary.csv}).
+
+We report three kinds of agreement. \emph{Temperature agreement}: the correlation between
+predicted and observed route anomaly, both across the candidates of one pair in one scene
+(median over pair--scenes) and pooled over all \tbd{R} scored routes; the pooled figure is
+given raw and after subtracting each pair--scene's mean, since the raw version is inflated
+by differences \emph{between} trips that a router never has to resolve. \emph{Ranking
+agreement}: how often both pick the same coolest route (top-1, against a chance rate of
+$1/n$), how often the model's pick is within \SI{0.25}{\celsius} of the observed coolest
+(``a similarly cool route''), where the model's pick ranks on the observed surface, and
+pairwise ordering accuracy over all candidate pairs. \emph{Route-length agreement}: the
+length difference between the model's pick and the satellite's, and the share of the model's
+pick that runs along the same streets as the satellite's.
+
+% results table template -- one row per design, from observed_vs_predicted_summary.csv
+\begin{table}[H]
+\centering
+\caption{Model-ranked against satellite-ranked routes, June--July
+(\texttt{observed\_vs\_predicted\_summary.csv}). Top-1: same coolest route; within
+\SI{0.25}{\celsius}: the model's pick is observed to be no more than \SI{0.25}{\celsius}
+warmer than the best; $r_\text{within}$: pooled correlation after removing each pair--scene's
+mean; overlap: share of the model's pick on the satellite pick's streets.}
+\label{tab:obsvspred-jj}
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Design & Pair--scenes & Median $r$ & $r_\text{within}$ & Top-1 (\%) & Chance (\%) &
+Within \SI{0.25}{\celsius} (\%) & Pairwise (\%) & Length diff.\ (\%) \\
+\midrule
+Within-stratum & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+Cross-stratum  & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+Venue trips    & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\midrule
+All            & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+% (2) New subsection, after the validation results
+% ---------------------------------------------------------------------
+\subsection{What land surface temperature can and cannot tell a pedestrian}
+\label{sec:lst-limits}
+
+Everything validated above is agreement with the \emph{satellite}. That is the right test
+of the model, which was trained on ECOSTRESS, but it is not a test of what a person walking
+the route experiences. Five gaps separate the two, and each bounds a specific claim.
+
+\paragraph{Surface is not air.}
+LST is the radiometric temperature of whatever the sensor sees --- roof, asphalt, canopy
+top --- not the \SI{1.5}{\metre} air temperature that weather stations report. On a clear
+summer afternoon dark pavement can sit tens of degrees above the air, while the air over it
+differs by only a few degrees between a paved and a leafy street, because mixing spreads air
+temperature contrasts out within metres. A \SI{1}{\celsius} difference in route LST
+therefore corresponds to a considerably smaller difference in air temperature, and we make
+no claim about the latter.
+
+\paragraph{Comfort depends on radiation, humidity and wind.}
+Thermal comfort indices such as UTCI or PET are dominated, in sun, by mean radiant
+temperature (MRT): the shortwave a pedestrian receives directly and from surroundings, plus
+the longwave emitted by hot surfaces. LST captures part of the longwave term but nothing of
+the direct sun, which is the largest single component and is exactly what a shaded sidewalk
+removes. It also carries no information on humidity or wind. The MRT-based routing of
+\citet{buo2026coolroutes} is the closer target, and their larger rerouting rates are partly
+a consequence of measuring the quantity shade changes most.
+
+\paragraph{The sensor sees the canopy top, not the shade beneath it.}
+Over a street tree, ECOSTRESS measures leaf temperature; the cool, shaded sidewalk under it
+is invisible. Over a building, it measures the roof. A \SI{70}{\metre} pixel on a typical
+Los Angeles block mixes roofs, road, yards and tree crowns, so the two sides of a street ---
+one in shade, one in sun --- fall into the same pixel. The routes we compare therefore
+differ only where they pass through \emph{different neighbourhoods}, not where they take a
+different side of the same street, which is the scale at which most practical shade choices
+are made.
+
+\paragraph{The overpass is not the walk.}
+Each scene is a single instant, between \tbd{earliest} and \tbd{latest} local time in our
+June--July set, on \tbd{n} dates. A walk at 16:00 is scored with surfaces observed at a
+different hour and, under the model, with a scene-averaged pattern (Section
+\ref{sec:static-dynamic}). Shadows move through the afternoon, and a street that is cool at
+an 11:00 overpass because of an east-side building may be in full sun by 15:00.
+
+\paragraph{Anomaly, not level.}
+Both the model and the observed comparison use the within-scene anomaly. That is what route
+\emph{ranking} needs, and it is why the validation above is meaningful; but it says nothing
+about whether a given afternoon is dangerous. A route \SI{1}{\celsius} cooler than its
+alternative on a \SI{45}{\celsius} surface afternoon is still a hot route.
+
+Taken together, the satellite comparison establishes that the model reproduces the
+\emph{relative surface} heat of one route against another as ECOSTRESS sees it; it does not
+establish that the recommended route is cooler to walk. The latter needs ground truth at
+pedestrian height --- mobile air-temperature and globe-temperature traverses along paired
+candidate routes, or a radiation model such as SOLWEIG driven by building and tree heights
+--- which we list as the decisive next step (Section~\ref{sec:remaining}).
+
+% ---------------------------------------------------------------------
+% (3) Additions to the Olympic-venue section (sec:venues)
+% ---------------------------------------------------------------------
+\paragraph{Which venues.}
+The LA28 plan of April 2025 lists \tbd{about 30} competition sites in Southern California.
+Our ECOSTRESS download and NLCD clip cover a box from \ang{33.88}\,N to \ang{34.40}\,N, which
+excludes the Long Beach cluster (beach volleyball, coastal rowing, target shooting), Carson,
+Anaheim and San Clemente. Of the sites inside the box, \tbd{17 + k} could be placed reliably:
+the first \num{17} by the geocoder, and \tbd{k} by hand from the venue plan, each checked on
+a map (\texttt{data/la28\_venues.csv}, which also documents every excluded site and why).
+Extending the study south would need a larger ECOSTRESS download and NLCD clip, not a change
+of method.
+
+\paragraph{How trips were sampled, and what the sample supports.}
+Trips come from three designs (\texttt{venue\_sampling.csv}). (i) \emph{Near-venue}: two
+random built-up points (NLCD impervious $>\SI{10}{\percent}$) \SIrange{0.8}{3}{\kilo\metre}
+from each venue. (ii) \emph{Sampled origins}: \num{100} points drawn uniformly over built-up
+land in the whole box, kept if their nearest venue is \SIrange{0.8}{3}{\kilo\metre} away, and
+routed to that venue. (iii) \emph{Top-up}: further near-venue points for any venue with
+fewer than \tbd{5} trips. These are random locations, not street addresses, and they are not
+weighted by population, housing or expected spectator flows.
+
+Design (ii) assigns each origin to its nearest venue, so venues in dense clusters collect
+many trips and isolated ones very few: before the top-up, Dodger Stadium had 14 sampled
+origins and Crypto.com Arena 12, while SoFi Stadium and Santa Monica Beach had one each and
+the Coliseum none. The sample therefore supports \emph{pooled} statements --- how reachable
+cooling depends on canopy at the origin, how often the cooler route is also the shorter one
+--- and per-venue statements only for venues with at least \tbd{5} scored trips; venues
+below that are marked in Table~\ref{tab:venue-priority} and Figure~\ref{fig:venue-priority}
+and are not ranked. Because origins are not weighted by where people would come from, none
+of the results should be read as an estimate of spectator exposure; they describe the
+\emph{streets around} each venue.
+
+\paragraph{Heat exposure on the routes.}
+Each candidate route of each venue trip is scored on the observed June--July surface: the
+within-scene anomaly at every \SI{50}{\metre} sample point, averaged over all daytime
+June--July scenes that observed it (at least two), with no model involved
+(\texttt{venue\_route\_exposure.csv}). Besides the mean, we report the share of the route
+more than \SI{2}{\celsius} above the scene mean and an excess heat dose --- the positive
+anomaly summed over walking minutes at \SI{80}{\metre\per\minute}, in
+\si{\celsius}\,min --- so that a long moderately warm walk and a short very hot one can be
+compared. Per trip, the default (shortest) route is compared with the coolest candidate
+within $1.3\times$ its length (\texttt{venue\_trip\_exposure.csv}), and the hottest
+\SI{200}{\metre} stretch of every default route is recorded, de-duplicated to one per
+\SI{150}{\metre} cell (\texttt{venue\_hotspots.csv}).
+
+\paragraph{Intervention priorities.}
+We classify each venue by two observed quantities: the mean anomaly of its default approach
+routes, and the cooling a walker could reach within the detour cap
+(Table~\ref{tab:venue-priority}, Figure~\ref{fig:venue-priority}). A venue whose approaches
+are more than \SI{1}{\celsius} above the scene mean but offer less than \SI{0.5}{\celsius}
+of reachable cooling is a candidate for \emph{shade infrastructure}: there is no cooler
+street to send people to, so shade has to be built on the street they already use (trees,
+shade structures over the approach walks, cool pavement at the hotspots listed in
+\texttt{venue\_hotspots.csv}). A hot venue that does offer cooler alternatives is a candidate
+for \emph{cool-route wayfinding} --- signposting the cooler approach --- in addition to
+shade. Venues with cooler-than-average approaches are lower priority. The thresholds are
+choices, not findings; the ranking by approach heat is what the data supports, and the
+classes should be read as a way of splitting that ranking by what kind of intervention could
+act on it.
+
+% table template, from venue_priority.csv (sorted by approach heat; * = fewer than 5 trips)
+\begin{table}[H]
+\centering
+\caption{Venues by observed June--July heat on their default approach routes
+(\texttt{venue\_priority.csv}). Reachable cooling: mean over trips of the observed cooling
+of the coolest candidate within $1.3\times$ the shortest. $^*$fewer than five scored trips;
+shown for completeness, not ranked.}
+\label{tab:venue-priority}
+\small
+\begin{tabular}{lrrrrl}
+\toprule
+Venue & Trips & Approach $\Delta$LST (\si{\celsius}) & Hot share (\%) &
+Reachable cooling (\si{\celsius}) & Priority \\
+\midrule
+\tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} & \tbd{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{venue_priority.png}
+\caption{Venue approach heat against reachable cooling on the observed June--July surface.
+Dotted lines are the classification thresholds; bubble size is the number of trips.}
+\label{fig:venue-priority}
+\end{figure}

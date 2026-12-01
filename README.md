@@ -90,9 +90,15 @@ python -m scripts.evaluate_routes --provider freeroute --cross --pairs 20    # l
 python -m scripts.evaluate_routes --provider freeroute --pairs 60 --offline  # re-score, zero calls
 python -m scripts.evaluate_fixed_pairs --provider ors                        # ten USC addresses -> one building
 python -m scripts.venues --origins 2 --addresses 100 --candidates 8          # LA28 venues + sampled origins
+python -m scripts.venues --offline                                           # re-score cached venue trips, no key
+python -m scripts.venues --min-trips-per-venue 5                             # top up thin venues (API calls)
 
 # evaluation against the satellite itself (offline: granules + route cache)
-python -m scripts.observed_vs_predicted              # predicted vs observed route rankings
+python -m scripts.observed_vs_predicted              # predicted vs observed route rankings, June-July,
+                                                     # stratified + cross + venue trips
+python -m scripts.observed_vs_predicted --months 6 7 8 --modes stratified cross   # the earlier (pre-review) run
+python -m scripts.venue_exposure                     # venue routes on observed June-July LST: route
+                                                     # exposure, hotspots, intervention priority, sampling
 python -m scripts.date_aware --stage all             # per-date benchmark, ceiling, date-aware variants
 python -m scripts.coolest_routes --stage graphs      # OSM walk network per cached trip (Overpass, no key)
 python -m scripts.coolest_routes --stage score       # coolest possible route on observed June-July LST,

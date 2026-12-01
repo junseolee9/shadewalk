@@ -1,0 +1,30 @@
+venue,sport,city,lon,lat,status,verified,note
+Los Angeles Memorial Coliseum,athletics / ceremonies,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+BMO Stadium Los Angeles,check LA28 plan,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Galen Center Los Angeles,rhythmic gymnastics (USC Sports Center),Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Crypto.com Arena Los Angeles,gymnastics / boxing finals,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Los Angeles Convention Center,several indoor sports - see LA28 plan,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Dodger Stadium Los Angeles,baseball,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+SoFi Stadium Inglewood,swimming / ceremonies,Inglewood,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Intuit Dome Inglewood,basketball,Inglewood,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Kia Forum Inglewood,check LA28 plan,Inglewood,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Rose Bowl Pasadena,football (soccer),Pasadena,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Pauley Pavilion Los Angeles,check LA28 plan,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Drake Stadium UCLA Los Angeles,UCLA campus (village) - check whether still a venue,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Riviera Country Club Pacific Palisades,golf,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Sepulveda Basin Recreation Area Los Angeles,3x3 basketball / modern pentathlon,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Santa Monica Beach,check - beach volleyball moved to Alamitos Beach in the 2025 plan,Santa Monica,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Venice Beach Los Angeles,triathlon / marathon and road cycling start,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Exposition Park Los Angeles,Coliseum precinct,Los Angeles,,,geocoded,n/a,coordinates in data/processed/venues.csv
+Peacock Theater Los Angeles,boxing prelims / weightlifting,Los Angeles,-118.2666,34.0446,manual,no,APPROXIMATE - geocoder rejected it in the first run; check the point is the theatre entrance at LA Live
+Universal Studios Lot,squash,Los Angeles,-118.3534,34.1381,manual,no,APPROXIMATE - added in the April 2025 venue plan; check against la28.org
+Fairplex Pomona,cricket (T20),Pomona,-117.7660,34.0835,manual,no,APPROXIMATE - added in the April 2025 venue plan; temporary venue on the fairgrounds
+South El Monte Shotgun Center,shooting (shotgun),South El Monte,-118.0600,34.0420,manual,no,APPROXIMATE - LA28 lists only 'Shotgun Center' in South El Monte; find the exact site before verifying
+Santa Anita Park,equestrian,Arcadia,-118.0446,34.1406,manual,no,APPROXIMATE - confirm equestrian is still here on the current LA28 plan
+Dedeaux Field Los Angeles,baseball (USC),Los Angeles,-118.2880,34.0245,manual,no,APPROXIMATE - in the first query list but not on the April 2025 plan; probably drop
+Alamitos Beach,beach volleyball,Long Beach,-118.1700,33.7647,outside box,no,south of the ECOSTRESS box (min lat 33.88); needs a larger download and NLCD clip
+Long Beach Waterfront,coastal rowing,Long Beach,-118.1950,33.7610,outside box,no,south of the ECOSTRESS box
+Long Beach Convention Center,target shooting,Long Beach,-118.1886,33.7643,outside box,no,south of the ECOSTRESS box
+Carson sports complex,archery,Carson,-118.2611,33.8644,outside box,no,just south of the ECOSTRESS box
+Anaheim Arena (Honda Center),volleyball,Anaheim,-117.8765,33.8078,outside box,no,south of the ECOSTRESS box
+Trestles Beach,surfing,San Clemente,-117.5889,33.3826,outside box,no,far outside the box

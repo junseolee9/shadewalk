@@ -20,12 +20,13 @@ the training table but excluded from the observed anomaly reported here.
 import argparse
 import json
 import logging
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from shadewalk import model as M
-from shadewalk.config import load_config
+from shadewalk.config import PROJECT_ROOT, load_config
 from shadewalk.landcover import LandCover
 from shadewalk.recommend import Recommender
 from shadewalk.ecostress import find_granules
@@ -36,6 +37,10 @@ from scripts.evaluate_routes import EVAL_HOURS, QuotaExceeded, _copy, cached_can
 from scripts.observed_vs_predicted import SceneLST
 
 log = logging.getLogger(__name__)
+
+# Hand-placed LA28 sites: venues the geocoder rejected, venues added to the plan after the
+# first run, and the out-of-box sites (kept so the full list is documented in one place).
+MANUAL_VENUES = PROJECT_ROOT / "data" / "la28_venues.csv"
 
 # Announced LA28 competition and ceremony sites. Venues outside the ECOSTRESS box we
 # downloaded (Long Beach, Anaheim, Carson, San Clemente, and the out-of-state football and
@@ -175,6 +180,79 @@ def sample_origins(cfg, lc, rng, centre, n, min_km, max_km, tries=400):
     return got
 
 
+class CacheOnly:
+    """Stand-in router for --offline: cached_candidates reads only `.cfg` before the cache."""
+
+    def __init__(self, cfg):
+        self.cfg = cfg["routing"]
+
+    def candidates(self, start, end):
+        raise RuntimeError("offline: no API calls")
+
+
+def merge_manual_venues(venues, path, bbox, min_sep_m=200.0):
+    """Add hand-placed venues (data/la28_venues.csv) to the geocoded list.
+
+    A row is used only if it is marked verified=yes (someone checked the point on a map),
+    has coordinates inside the study box, and is neither already in the list by name nor
+    within `min_sep_m` of a venue that is. Everything skipped is logged with the reason,
+    so the venue count in the paper can be traced back to this file.
+    """
+    if not path.exists():
+        log.warning("manual venue file %s not found", path)
+        return venues
+    m = pd.read_csv(path)
+    out = venues.copy()
+    for _, r in m.iterrows():
+        name = r["venue"]
+        if name in set(out["venue"]):
+            continue                                   # a geocoded venue, documented only
+        why = None
+        if str(r.get("verified", "")).strip().lower() not in ("yes", "true", "1"):
+            why = "not verified"
+        elif not (np.isfinite(r.get("lon", np.nan)) and np.isfinite(r.get("lat", np.nan))):
+            why = "no coordinates"
+        elif not bbox.contains(np.array([r["lon"]]), np.array([r["lat"]]))[0]:
+            why = "outside the ECOSTRESS box"
+        elif len(out) and np.min(haversine(r["lon"], r["lat"], out["lon"].to_numpy(),
+                                           out["lat"].to_numpy())) < min_sep_m:
+            why = f"within {min_sep_m:.0f} m of an existing venue"
+        if why:
+            log.info("  manual %-40s skipped: %s", name, why)
+            continue
+        out = pd.concat([out, pd.DataFrame([{"venue": name, "geocoder_label": "manual",
+                                             "lon": float(r["lon"]), "lat": float(r["lat"])}])],
+                        ignore_index=True)
+        log.info("  manual %-40s added (%.4f, %.4f)", name, r["lon"], r["lat"])
+    return out
+
+
+def top_up_pairs(cfg, lc, pairs, venues, min_trips, min_km=0.8, max_km=3.0):
+    """Append near-venue trips until every venue has at least `min_trips`.
+
+    The sampled-origin design assigns each random origin to its *nearest* venue, so venues
+    in dense clusters (Downtown, Inglewood) collect many trips and isolated ones almost
+    none. Topping up gives every venue a floor, which is what per-venue statements need.
+    New rows get new pair indices after the existing ones, so cached routes stay valid.
+    """
+    counts = pairs["venue"].value_counts() if len(pairs) else pd.Series(dtype=int)
+    rng = np.random.default_rng([int(cfg["preprocess"]["random_seed"]), 28, len(pairs)])
+    rows, nxt = [], (int(pairs["pair"].max()) + 1) if len(pairs) else 0
+    for _, v in venues.iterrows():
+        need = min_trips - int(counts.get(v["venue"], 0))
+        if need <= 0:
+            continue
+        for lon, lat, can in sample_origins(cfg, lc, rng, (v["lon"], v["lat"]), need,
+                                            min_km, max_km):
+            rows.append({"pair": nxt, "kind": "top-up", "venue": v["venue"],
+                         "start_lon": lon, "start_lat": lat,
+                         "end_lon": v["lon"], "end_lat": v["lat"],
+                         "straight_km": round(haversine(lon, lat, v["lon"], v["lat"]) / 1000, 3),
+                         "mean_canopy_100m": round(can, 2)})
+            nxt += 1
+    return pd.concat([pairs, pd.DataFrame(rows)], ignore_index=True) if rows else pairs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--config", default=None)
@@ -185,6 +263,12 @@ def main():
     ap.add_argument("--sleep", type=float, default=1.6)
     ap.add_argument("--provider", choices=["ors", "freeroute"], default="freeroute")
     ap.add_argument("--offline", action="store_true")
+    ap.add_argument("--manual-venues", default=str(MANUAL_VENUES),
+                    help="CSV of hand-placed venues; only rows with verified=yes inside the "
+                         "box are added ('' to disable)")
+    ap.add_argument("--min-trips-per-venue", type=int, default=0,
+                    help="append near-venue trips until every venue has at least this many "
+                         "(new trips need API calls; the existing pair indices are kept)")
     ap.add_argument("--filtered", action="store_true",
                     help="apply the legacy filters (config scoring_filtered) and write "
                          "tables with a _filtered suffix")
@@ -202,11 +286,18 @@ def main():
     base = cfg.path("data", "dataset_csv").parent
     cache = base.parent / "cache" / "routes" / args.provider / "venues"
     cache.mkdir(parents=True, exist_ok=True)
-    router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
-    geocoder = ORSClient(cfg)                     # freeroute has no geocoding endpoint
+    # an offline run never calls an API, so it must not demand a key
+    if args.offline:
+        router = CacheOnly(cfg)
+    else:
+        router = ORSClient(cfg) if args.provider == "ors" else FreeRouteClient(cfg)
 
-    venues = geocode_venues(cfg, geocoder, base / "venues.csv")
-    log.info("%d venues inside the box", len(venues))
+    venues_csv = base / "venues.csv"
+    # freeroute has no geocoding endpoint; ORS is only needed if the venue list is not cached
+    venues = geocode_venues(cfg, None if venues_csv.exists() else ORSClient(cfg), venues_csv)
+    log.info("%d geocoded venues inside the box", len(venues))
+    if args.manual_venues:
+        venues = merge_manual_venues(venues, Path(args.manual_venues), cfg.bbox)
     lc = LandCover.from_config(cfg)
     heat = observed_heat(cfg, venues, lc)
     heat.to_csv(tables / "venue_heat.csv", index=False)
@@ -249,6 +340,14 @@ def main():
                              "straight_km": round(d / 1000, 3), "mean_canopy_100m": round(can, 2)})
         pairs = pd.DataFrame(rows)
         pairs.to_csv(pairs_path, index=False)
+    if args.min_trips_per_venue:
+        before = len(pairs)
+        pairs = top_up_pairs(cfg, lc, pairs, venues, args.min_trips_per_venue)
+        if len(pairs) > before:
+            # appended, never renumbered: the cache key is the pair index
+            pairs.to_csv(pairs_path, index=False)
+            log.info("topped up %d trips so every venue has >= %d", len(pairs) - before,
+                     args.min_trips_per_venue)
     log.info("%d trips (%s)", len(pairs), pairs["kind"].value_counts().to_dict())
 
     rec = Recommender(cfg, M.load(cfg), router, lc)
