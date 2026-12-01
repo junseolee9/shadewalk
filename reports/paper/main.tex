@@ -51,13 +51,14 @@ joint spatial-and-temporal split) but stable, and in which neighbourhood tree ca
 only variable whose removal costs both the linear and the ensemble model anything
 ($-0.045$ and $-0.040$ of $R^2$). Judged on what routing needs ---
 ordering, not calibration --- it picks the cooler of two locations in an unseen scene
-\SI{72.7}{\percent} of the time. Across 180 pair--hour evaluations --- 60
-origin--destination pairs sampled evenly across low-, medium- and high-canopy
-neighbourhoods, each scored at three times of day --- only \SI{14}{\percent} admit any
-alternative at least \SI{1}{\celsius} cooler, most of those are longer than our detour cap
-allows, and the system reroutes just
-\SI{1.7}{\percent} of trips -- far below the \SI{70}{\percent} reported for a
-building-shadow-aware system on a single university campus. Replacing the model with the
+\SI{72.7}{\percent} of the time. We treat routing as a multi-objective problem with no hard
+filters, and on 79 origin--destination pairs we search the OpenStreetMap pedestrian graph
+for the coolest route on the \emph{observed} June--July surface: within a $1.3\times$
+detour, \SI{45.6}{\percent} of trips have a route at least \SI{0.5}{\celsius} cooler, yet
+the sampled routing-service alternatives we had relied on capture only about a third of
+that cooling. An earlier reroute rate of \SI{1.7}{\percent} was an artefact of a detour cap
+and a \SI{1}{\celsius} threshold; with fixed-scale normalisation each weight instead becomes
+an explicit price of detour per degree of cooling. Replacing the model with the
 observed scene shows that the ranking itself transfers from pixels to paths: over
 \num{1139} pair--scene comparisons the model and the satellite agree on \SI{71.3}{\percent}
 of candidate pairs, and the model's choice captures \SI{69.5}{\percent} of the cooling the
@@ -100,11 +101,11 @@ Given an origin $s$ and a destination $d$ within Los Angeles, and the current lo
 recommend a walking route $r$ from a set of candidate routes $R(s,d)$ that trades off
 predicted thermal exposure against detour length. Concretely, for each candidate route we
 predict a surface temperature profile along the path from land cover, terrain and time of
-day; we discard candidates longer than $\tau$ times the shortest route; and among the
-remainder we minimise a weighted combination of mean predicted temperature, lack of tree
-canopy, and distance. The recommendation falls back to the shortest route unless the
-predicted cooling exceeds a minimum threshold, so that the system never trades a meaningful
-detour for a negligible thermal gain.
+day, and choose by a weighted combination of mean temperature, lack of tree canopy, and
+distance. Because these criteria conflict, we treat the choice as a multi-objective problem:
+we report the full set of tradeoffs, out to the coolest route the pedestrian network allows,
+rather than a single weighted answer, and we apply no hard filter on detour length or
+minimum cooling --- how much distance a degree is worth is set by the weights.
 
 \subsection{High-level outline of goals and approaches}
 We combine data from two sources --- ECOSTRESS thermal imagery and the National Land Cover
@@ -115,7 +116,9 @@ diagnostic is what drove the central design decision of this report. We establis
 regression baseline and compare it against regularised linear, decision tree, random forest
 and histogram gradient boosting models, under two prediction targets and four
 cross-validation designs. Finally we evaluate the end-to-end router against a shortest-path
-baseline on a fixed set of origin--destination pairs.
+baseline on a fixed set of origin--destination pairs, and measure how far its candidate
+routes fall short of the coolest route on the pedestrian graph, scored on the observed
+satellite surface.
 
 %====================================================================
 \section{Related Work}
@@ -388,8 +391,8 @@ recommendation.
 masked, cleaned and fused into a pixel table; the target choice (absolute LST versus the
 within-scene anomaly) is made on the variance decomposition of
 Figure~\ref{fig:variance}; the fitted forest is then queried at \SI{50}{\metre} intervals
-along each candidate route, and the detour cap and minimum-cooling rule decide whether a
-detour is proposed at all.}
+along each candidate route, and a weighted score over temperature, canopy and distance
+chooses among them, with no hard filter on detour or minimum cooling.}
 \label{fig:pipeline}
 \end{figure}
 
@@ -459,43 +462,82 @@ returns paths that differ from the optimum by at most \SI{40}{\percent} in cost 
 it by at most \SI{60}{\percent}. Short urban trips often admit only one such alternative,
 so second, we issue one call per \emph{perpendicular offset waypoint}: a point displaced
 sideways from the midpoint of the straight line by a fixed fraction of the trip length,
-routed origin\,$\to$\,waypoint\,$\to$\,destination. Offsets of
-$\pm$\num{0.15}, $\pm$\num{0.25}, $\pm$\num{0.35}, $\pm$\num{0.5} of trip length push the
-route through corridors one block to either side; a waypoint landing somewhere unroutable
-is skipped. Every returned path is resampled at \SI{50}{\metre}, and a path overlapping an
+routed origin\,$\to$\,waypoint\,$\to$\,destination. For the stratified and cross-stratum
+samples (Section~\ref{sec:routes}) the offsets are $\pm$\num{0.2} and $\pm$\num{0.35} of
+trip length, and the surviving set is capped at \num{5}; the venue study of
+Section~\ref{sec:venues} raises this to $\pm$\num{0.15}, $\pm$\num{0.25}, $\pm$\num{0.35},
+$\pm$\num{0.5} with a cap of \num{8}. A waypoint landing somewhere unroutable is skipped.
+Every returned path is resampled at \SI{50}{\metre}, and a path overlapping an
 already-kept one by more than \SI{90}{\percent} of its points is dropped as a duplicate.
-This is a \emph{sampling} of the corridor, not an enumeration: it finds alternatives that
-run parallel to the direct line, and it will miss a cooler route that requires a detour
-shaped differently from an offset waypoint.
+The \num{80} stratified and cross-stratum pairs end up with \numrange{2}{5} candidates each
+(\num{4.53} on average). This is a \emph{sampling} of the corridor, not an enumeration: it
+finds alternatives that run parallel to the direct line, and it misses any cooler route
+whose shape no offset waypoint produces. Section~\ref{sec:coolest} measures how much it
+misses.
 
-The earlier evaluations capped the surviving set at \num{5} per pair so that every trip was
-compared on a fixed-size pool. Following the review we raised this to \num{8} with the
-offset list above for the venue study of Section~\ref{sec:venues}; the cap is a parameter,
-not a limit of the method, and the cost is one API call per offset.
+\paragraph{The coolest route the network allows.}
+To know what the sample leaves on the table we also solve each trip on the pedestrian graph
+directly. The walkable OpenStreetMap network \citep{osm} around the trip is downloaded
+through the Overpass API \citep{overpass} (every \texttt{highway} way except motorways,
+trunk roads and ways closed to pedestrians, in a box padded by \SI{60}{\percent} of the
+trip's straight-line length and at least \SI{600}{\metre}), and every street segment is
+given an \emph{observed} temperature: the within-scene ECOSTRESS anomaly, with the same
+masks as the training table, sampled every \SI{30}{\metre} and averaged over all \num{43}
+daytime June--July scenes that observed it. The model plays no part here.
 
-\paragraph{Filtering and scoring.}
-Candidates longer than $\tau = 1.3\times$ the shortest are discarded outright. Among the
-rest we minimise
+Minimising the \emph{mean} temperature of a path is not a shortest-path problem: it is a
+ratio, and a route can lower its mean by adding cool distance rather than by avoiding hot
+streets. We therefore enumerate candidates two ways and judge every one by its actual
+length-weighted mean. First, a penalised sweep: Dijkstra's algorithm \citep{dijkstra1959}
+with edge cost $\ell_e \max\bigl(\varepsilon, 1 + \lambda(h_e - h_\text{ref})\bigr)$ for
+\num{40} values of $\lambda$, where $h_\text{ref}$ starts at the shortest path's mean and
+is lowered to the best mean found after each round, in the spirit of Dinkelbach's method for
+fractional objectives \citep{dinkelbach1967}. Cool streets become nearly free and hot ones
+expensive, but no street can become \emph{rewarding}, so this alone never buys a long cool
+detour. Second, a via-node search: for each of nine penalty levels, one shortest-path tree
+from the origin and one from the destination give the route origin\,$\to m\to$\,destination
+through \emph{every} node $m$ at once, and for each detour limit from $1.05\times$ to
+$3\times$ the shortest we rebuild the three via routes with the lowest mean. Via nodes that
+the route enters and leaves along the same street are excluded --- walking into a cool
+dead end and back counts that street twice and fakes a low mean --- and any remaining loop
+is cut. A trip yields a median of \num{60} distinct paths. The search is not an exact
+optimum, so we call its result the coolest route \emph{found}; against the ORS candidates
+scored on the same surface it is at least as cool in \num{74} of \num{79} trips at
+$1.3\times$ and \num{77} of \num{79} at $1.5\times$.
+
+\paragraph{Scoring, without hard filters.}
+Among the candidates we minimise
 \begin{equation}
   \text{score}(r) = w_h \, \tilde{H}(r) + w_s \, \bigl(1 - \tilde{S}(r)\bigr) + w_d \, \tilde{D}(r)
 \end{equation}
 where $\tilde{H}$, $\tilde{S}$, $\tilde{D}$ are mean predicted temperature, mean canopy
-fraction and length. Each is min--max normalised \emph{across the candidate set for that
-trip} before the weights are applied, so the three criteria enter on a common
-\num{0}--\num{1} scale rather than in degrees, percent and metres; without this the weights
-would be meaningless, since a \SI{1}{\celsius} change and a \SI{1}{\metre} change are not
-comparable quantities. The normalisation is deliberately relative: it asks which candidate
-is coolest \emph{here}, not how this trip compares with another one. The price is that the
-best and worst candidate of every set always receive 0 and 1 on each axis however small the
-real difference, which is exactly why the absolute minimum-cooling rule below is needed as
-well. Default weights are $(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$, and the recommendation
-reverts to the shortest route unless predicted mean cooling exceeds \SI{1.0}{\celsius}.
+fraction and length, each min--max normalised \emph{across the candidate set for that trip}
+so that the three criteria enter on a common \num{0}--\num{1} scale rather than in degrees,
+percent and metres. Default weights are $(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$.
+
+Earlier versions of this system wrapped the score in two hard filters: candidates longer
+than $\tau = 1.3\times$ the shortest were discarded before scoring, and the shortest route
+was kept unless the winner was at least \SI{1}{\celsius} cooler. The review pointed out that
+both thresholds are arbitrary and that, together, they made the weights irrelevant. Both
+are now off by default; the old settings remain available (\texttt{--filtered}) and the
+results they produced are kept alongside the new ones, so Section~\ref{sec:routes} reports
+both. Removing them exposes the real weakness of per-trip min--max normalisation: the best
+and worst candidate of every set receive 0 and 1 on each axis however small the real
+difference, so a \SI{0.1}{\celsius} spread counts as much as a \SI{3}{\celsius} one.
+
+For the observed-temperature analysis we therefore normalise by \emph{fixed} scales taken
+from the measured spread over all trips: heat as cooling relative to the shortest path
+divided by $H$, the 90th percentile of the coolest route's cooling (\SI{2.90}{\celsius}),
+and detour as extra length divided by $D$, the 90th percentile of the coolest route's
+extra length ($1.92$, i.e.\ \SI{192}{\percent}). With both scales fixed a weight becomes one
+exchange rate shared by every trip: under heat weight $w$, a route is worth taking if it
+cools by more than $\frac{1-w}{w}\cdot\frac{H}{D}$ degrees per unit of extra length.
 
 \paragraph{One score is not the whole picture.}
 A single weighted score hides the structure of the choice, so we also report the problem in
 its multi-objective form (Section~\ref{sec:multiobjective}): the Pareto front over
-temperature, distance and canopy, which candidates the detour cap removes, and how the
-coolest available route compares with the one the weights select.
+temperature, distance and canopy, the full spread out to the coolest route found
+(Section~\ref{sec:coolest}), and what each weighting selects along it.
 
 %====================================================================
 \subsection{Results: target and split both change the answer}
@@ -824,40 +866,138 @@ zero, meaning removal helps. Right: pairwise accuracy over 62 held-out scenes ag
 
 Reporting one weighted score per trip answers ``which route does the system return'' and
 hides ``what was the system choosing between''. Figure~\ref{fig:multiobjective} shows the
-latter for all \num{240} trips of the stratified and cross-stratum samples
-(\num{1086} scored candidates).
+latter for all \num{240} trip--hours of the stratified and cross-stratum samples
+(\num{1086} scored ORS candidates, predicted temperature), with no candidate filtered out.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{multiobjective.png}
-\caption{The routing decision without the weights. (a) every candidate as predicted cooling
-against detour, marked by what the filters did with it; circles are Pareto-optimal over
-(temperature, distance, canopy). (b) parallel coordinates for \num{70} sampled trips, each
-axis normalised within its own candidate set and oriented so lower is better; the
-recommendation is the heavy line. (c) one trip where the recommendation moved, as a radial
-plot of the four criteria.}
+\caption{The routing decision without the weights, on the sampled ORS candidates. (a) every
+candidate as predicted cooling against detour; circles are Pareto-optimal over (temperature,
+distance, canopy), stars the default-weight choice, and the dotted line marks where the old
+$1.3\times$ cap would have cut (shown for reference, not applied). (b) parallel coordinates
+for \num{70} sampled trips, each axis normalised within its own candidate set and oriented
+so lower is better; the recommendation is the heavy line. (c) one trip where the
+recommendation moved, as a radial plot of the four criteria.}
 \label{fig:multiobjective}
 \end{figure}
 
-Three facts are visible here that the score alone does not expose. First, the choice is
-genuinely multi-objective but not wide open: \textbf{2.81 of 4.53 candidates per trip are
-Pareto-optimal} over temperature, distance and canopy, so roughly \SI{40}{\percent} of the
-pool is dominated outright and the remainder trades one criterion against another. Second,
-the detour cap is doing much more work than the weights: it removes
-\SI{28.2}{\percent} of all candidates, \num{1.27} per trip, and bites in
-\SI{66.2}{\percent} of trips --- and panel (a) shows that the candidates it removes are
-precisely those at the top of the cooling axis. Of the \num{50} candidates in the whole
-sample that offer at least \SI{1}{\celsius}, \num{39} are cut by the cap, and all \num{39}
-of those sit beyond \SI{30}{\percent} detour. Third, the coolest \emph{eligible}
-candidate is the shortest route itself in \SI{42.9}{\percent} of trips, which is why the
-weights so rarely change the outcome: in nearly half of all cases, cooler and shorter are
-not in conflict at all.
+Three facts are visible here that one score does not expose. First, the choice is genuinely
+multi-objective but not wide open: \textbf{2.90 of 4.53 candidates per trip are
+Pareto-optimal} over temperature, distance and canopy, so over a third of the pool is
+dominated outright and the rest trades one criterion against another. Second, the cooling
+lives in the long candidates: of the \num{43} candidates predicted to be at least
+\SI{1}{\celsius} cooler than the shortest route, \num{35} are more than \SI{30}{\percent}
+longer, and \SI{28.2}{\percent} of all candidates (present in \SI{66.2}{\percent} of trips)
+lie beyond that line. The old cap removed exactly the part of panel (a) where the tradeoff
+is. Third, with every candidate eligible the coolest one is the shortest route in only
+\SI{12.1}{\percent} of trips, so for most trips cooler and shorter \emph{are} in conflict
+and the weights have a real decision to make --- unlike under the cap, where that share was
+\SI{42.9}{\percent}.
 
-The honest summary is that our scoring function is being asked to arbitrate a tradeoff that,
-after the cap, usually does not exist. The design question this raises --- whether to raise
-$\tau$ and let the user see a genuinely cooler but longer option, or to keep the cap and
-accept that the system mostly returns the shortest path --- is a policy choice we now
-present as a front rather than resolve with a weight.
+Panel (b) also shows the cost of per-trip normalisation: every axis spans
+\numrange{0}{1} in every trip, whether the candidates differ by \SI{0.05}{\celsius} or
+\SI{3}{\celsius}. The fixed-scale weighting of the next subsection removes that.
+
+\subsection{Results: the full spread, and the coolest route found}
+\label{sec:coolest}
+
+The review asked for the extreme of the tradeoff --- the coolest route there is --- and for
+routes to be judged on observed temperature rather than on our model. Both are answered by
+the graph search of Section~\ref{sec:routing-approach}, run on the same \num{80} trips with
+edge temperatures from the \num{43} June--July daytime scenes (\num{15} dates, overpasses
+from 08:53 to 18:20 local). \num{79} trips are scored; the start of the remaining one lies
+\SI{711}{\metre} from the nearest walkable way. The OpenStreetMap shortest path is a median
+\SI{2}{\percent} shorter than the ORS one, and a median of \SI{0}{\percent} of each trip's
+street length lacks an observation (90th percentile \SI{1.6}{\percent}). Every number in this
+subsection is an \emph{observed} within-scene anomaly, averaged over the season --- an
+average spatial pattern, not the temperature at a particular hour.
+
+\begin{table}[H]
+\centering
+\caption{Observed cooling of the coolest route found against the shortest path, by detour
+limit (79 trips). ``ORS share'' is the cooling the best sampled ORS candidate reaches under
+the same limit, as a share of the graph search's, over trips where both are defined.}
+\label{tab:coolest}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Detour limit & Median (\si{\celsius}) & P90 (\si{\celsius}) & $\geq$\SI{0.5}{\celsius} (\%) &
+$\geq$\SI{1}{\celsius} (\%) & Median detour & ORS share (\%) \\
+\midrule
+$1.1\times$ & 0.22 & 0.74 & 16.5 & 6.3  & $1.08\times$ & 31.9 \\
+$1.3\times$ & 0.42 & 1.15 & 45.6 & 16.5 & $1.27\times$ & 31.4 \\
+$1.5\times$ & 0.62 & 1.59 & 60.8 & 38.0 & $1.46\times$ & 29.7 \\
+$2\times$   & 0.90 & 2.31 & 79.7 & 43.0 & $1.85\times$ & 43.2 \\
+none        & 1.28 & 2.90 & 83.5 & 60.8 & $2.18\times$ & 39.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{coolest_routes.png}
+\caption{The full spread on observed temperature. (a) for each trip, the most cooling
+available at or below each detour, from the shortest path (origin) to the coolest route
+found; the dotted line is the old $1.3\times$ cap, for reference only. (b) the cooling the
+best sampled ORS candidate offers against the coolest route found, no limit; points below
+the diagonal are cooling the sample missed. (c) the fixed-scale weighting: as the heat
+weight rises, the share of trips rerouted, the mean detour (both in percent) and the mean
+cooling over all trips (right axis).}
+\label{fig:coolest}
+\end{figure}
+
+Three results follow. \textbf{Cooler routes exist far more often than the sample
+suggested.} Within the old $1.3\times$ limit, \SI{45.6}{\percent} of trips have a route at
+least \SI{0.5}{\celsius} cooler on the observed surface and \SI{16.5}{\percent} one at least
+\SI{1}{\celsius} cooler; at $1.5\times$ these rise to \SI{60.8}{\percent} and
+\SI{38.0}{\percent}. A quarter of trips (\num{25} of \num{79}) have a route at least
+\SI{0.1}{\celsius} cooler for no more than \SI{2}{\percent} extra walking.
+
+\textbf{The sample, not the satellite, is the main bottleneck.} The ORS candidates reach
+only \SIrange{30}{43}{\percent} of the cooling the graph search finds under the same limit
+(Table~\ref{tab:coolest}, Figure~\ref{fig:coolest}b). Earlier we read the low reroute rate as
+the detection limit of \SI{70}{\metre} LST; at the resolution we have, cooler routes are
+there, and candidate generation was failing to find them. The resolution argument still
+applies to sidewalk-scale shade, which no \SI{70}{\metre} pixel can see.
+
+\textbf{The weights now set an explicit price on distance.} Under the fixed scales
+($H = \SI{2.90}{\celsius}$, $D = 1.92$), Table~\ref{tab:coolweights} lists what each heat
+weight buys when \emph{every} route found is eligible. At $w = 0.2$ a route must cool by
+\SI{0.60}{\celsius} per \SI{10}{\percent} of extra length; \SI{57}{\percent} of trips still
+move, almost all onto near-equal-length streets (mean detour \SI{0.9}{\percent}). At
+$w = 0.5$ the rate falls to \SI{0.15}{\celsius} per \SI{10}{\percent}, \SI{90}{\percent} of
+trips move, mean cooling is \SI{0.84}{\celsius} and the mean detour \SI{26}{\percent} ---
+but the longest chosen route is $2.5\times$ the shortest. Above $w = 0.6$ the
+recommendation is effectively the coolest route found, at mean detours of
+\SIrange{49}{118}{\percent}. Because mean temperature can always be lowered by walking
+further through cool streets, there is no natural stopping point: the weight, or a limit the
+user chooses, has to supply one. Applying the old $1.3\times$ limit on top of the same
+weights caps cooling at \SI{0.59}{\celsius} even with heat weight $1$.
+
+\begin{table}[H]
+\centering
+\caption{Fixed-scale weights on observed temperature, no filters (79 trips, every route found
+eligible). ``Break-even'' is the cooling a route needs per \SI{10}{\percent} of extra length
+to be preferred.}
+\label{tab:coolweights}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+Heat weight $w$ & Break-even (\si{\celsius}/10\,\%) & Rerouted (\%) & Mean cooling (\si{\celsius}) &
+Mean detour (\%) & Max detour (\%) \\
+\midrule
+0.1 & 1.36 & 51.9 & 0.13 & 0.3   & 4.6 \\
+0.2 & 0.60 & 57.0 & 0.18 & 0.9   & 9.3 \\
+0.3 & 0.35 & 77.2 & 0.39 & 5.6   & 61.0 \\
+0.4 & 0.23 & 79.7 & 0.58 & 12.6  & 82.7 \\
+0.5 & 0.15 & 89.9 & 0.84 & 26.3  & 150.2 \\
+0.6 & 0.10 & 93.7 & 1.11 & 48.7  & 280.5 \\
+0.8 & 0.04 & 98.7 & 1.42 & 94.7  & 280.5 \\
+1.0 & 0.00 & 98.7 & 1.46 & 117.6 & 280.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Results: do the model and the satellite rank routes the same way?}
 \label{sec:obsvspred}
@@ -1044,60 +1184,57 @@ uniformly paved interior. A pair that turns out unroutable is discarded and repl
 fresh random draw \emph{from the same stratum} rather than simply dropped, so every stratum
 reaches its target regardless of how many draws that takes --- by far the most draws in the
 low-canopy stratum, where sparse urban fringes often have no connected pedestrian graph at
-all. Each pair is scored at three
-fixed local times (10:00, 13:00, 16:00) rather than at the system clock, and all routing
-responses are cached so the sweeps below cost no further API calls. The result is
-\textbf{60 pairs, 180 pair--hour evaluations}, with 2--5 distinct candidates each (capped at
-\num{5}; see Section~\ref{sec:routing-approach}).
+all. A second sample of \num{20} \emph{cross-stratum} pairs joins a low-canopy endpoint to a
+high-canopy one. Each pair is scored at three fixed local times (10:00, 13:00, 16:00), and
+all routing responses are cached so every sweep below costs no further API calls. The result
+is \textbf{180 + 60 pair--hour evaluations} with \numrange{2}{5} candidates each. This
+section scores candidates with the \emph{model}; Section~\ref{sec:coolest} scores them, and
+the coolest route found, on the observed scene.
+
+\paragraph{A note on the model.} The route evaluations were re-run with the shipped
+feature set retrained from the shared training table, whose canopy raster is a later NLCD
+release than the one behind the preliminary numbers. With the old filters re-applied, the
+retrained model reroutes \SI{0.6}{\percent} of stratified pair--hours where the original
+rerouted \SI{1.7}{\percent}; both sets of tables are kept (\texttt{route\_eval.csv} and
+\texttt{route\_eval\_filtered.csv}), and comparisons below are always within one model.
 
 \paragraph{How much cooling is available at all?}
 Before asking what the scorer does, we ask what it \emph{could} do: the predicted cooling of
-the coolest candidate relative to the shortest route, measured over the whole candidate pool
-\emph{before} the detour cap and the minimum-cooling rule are applied. The median is
-\SI{0.23}{\celsius}, the 90th percentile \SI{1.07}{\celsius}, the maximum
-\SI{3.22}{\celsius}. Only \SI{14}{\percent} of pair--hours (24 of 180) admit an alternative
-at least \SI{1}{\celsius} cooler, \SI{32}{\percent} admit \SI{0.5}{\celsius}, and
-\SI{48}{\percent} admit \SI{0.25}{\celsius}.
+the coolest candidate relative to the shortest route, over the whole candidate pool. For the
+stratified sample the median is \SI{0.18}{\celsius}, the 90th percentile
+\SI{1.14}{\celsius}, the maximum \SI{2.97}{\celsius}; \SI{11.7}{\percent} of pair--hours admit
+an alternative at least \SI{1}{\celsius} cooler, \SI{27.8}{\percent} admit
+\SI{0.5}{\celsius}, and \SI{44.4}{\percent} admit \SI{0.25}{\celsius}. The cross-stratum
+pairs offer more (median \SI{0.33}{\celsius}, \SI{18.3}{\percent} at \SI{1}{\celsius}), as a
+trip that runs from paved to leafy blocks should.
 
-\paragraph{Why \SI{14}{\percent} available becomes \SI{1.7}{\percent} rerouted.}
-The two numbers use the same \SI{1}{\celsius} margin, so the gap between them is entirely
-the \emph{detour cap}, not the scoring weights. Of the 24 pair--hours offering
-\SI{1}{\celsius} or more, 21 offer it only on a candidate longer than $\tau = 1.3\times$ the
-shortest route --- the cooler alternatives in our pool run at $1.5$ to $7.5\times$ the
-shortest path, because the extra candidates we generate through perpendicular offset
-waypoints (Section~\ref{sec:routing-approach}) are long by construction. Those are filtered
-out before scoring, and among the candidates that do survive the cap the cooling almost
-never reaches \SI{1}{\celsius}, so the minimum-cooling rule returns the shortest route. The
-three pair--hours that remain are the \SI{1.7}{\percent}. This also means the available
-column is an upper bound on a system willing to accept arbitrarily long detours, not on ours;
-raising the cap to $1.5\times$ moves the reroute rate not at all, since the cool candidates
-sit beyond that too.
-
-This is the central route-level result, and a sobering one: \textbf{for a short walk drawn
-from our canopy-stratified sample, our method rarely finds a meaningfully cooler
-alternative}. Cool
-Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}; we reroute
-\SI{1.7}{\percent}. Four differences plausibly account for the gap, and only the first
-concerns Los Angeles itself: \SI{70}{\metre} LST averages both sides of a street, so a
-shaded-sidewalk detour is invisible to us by construction whereas \SI{1}{\metre} MRT resolves
-it; a dense campus is not a random sample of a basin; Cool Routes counts any cooler
-alternative where we require \SI{1}{\celsius}; and Cool Routes reroutes within a dense campus
-graph, whereas our cooler candidates mostly violate the $1.3\times$ detour cap
-(previous paragraph). We read this as a statement about the
-\emph{detection limit of coarse-resolution LST}, not as evidence that Los Angeles lacks
-shaded detours.
+\paragraph{What the system recommends without filters.}
+With the default weights and no filters the system leaves the shortest route in
+\textbf{\SI{63.3}{\percent} of stratified and \SI{75.0}{\percent} of cross-stratum
+pair--hours}, for a mean predicted cooling of \SI{0.30}{\celsius} and \SI{0.50}{\celsius}
+and a mean detour of \SI{21.9}{\percent} and \SI{17.7}{\percent}
+(Table~\ref{tab:routes}). The earlier headline --- \SI{1.7}{\percent} rerouted --- was a
+property of the filters, not of the scorer: re-applying only the \SI{1}{\celsius} rule takes
+the rate to \SI{8.9}{\percent}, re-applying only the $1.3\times$ cap to \SI{48.3}{\percent},
+and both together to \SI{0.6}{\percent}. Three cautions qualify the higher rate. The
+cooling is in the \emph{mean}, not the peak: the hottest sampled point along the chosen
+route is only \SI{0.07}{\celsius} cooler on average, and for the cross pairs no cooler at
+all, so a detour typically dilutes exposure rather than avoiding the hottest block. In
+\num{8} of \num{159} changed pair--hours the chosen route is predicted to be \emph{warmer}
+than the shortest, traded for canopy or length. And the reroute rate is highest in the
+\emph{low}-canopy stratum (\SI{78.3}{\percent}), where the available cooling is smallest:
+per-trip normalisation stretches a \SI{0.1}{\celsius} spread across the full scale, which is
+the artefact the fixed scales of Section~\ref{sec:coolest} remove.
 
 \begin{table}[H]
 \centering
-\caption{Route evaluation, target setting $\tau = 1.3$ / minimum cooling \SI{1.0}{\celsius}.
-``Available'' is what the coolest candidate offered before the detour cap and the
-minimum-cooling rule; ``Cooling'' is the reduction in \emph{mean} predicted temperature of
-the recommended route against the shortest, and ``Peak'' the reduction in the
-\emph{hottest} sampled point along it, so Peak can fall below Cooling when a detour lowers
-the average without avoiding the single hottest stretch. The recommendation columns are
-averaged over all evaluations, including those where the shortest route was kept. Lower
-blocks: by canopy stratum (60 pair--hours each), and the effect of the minimum-cooling
-threshold at $\tau = 1.3$, pooled over all hours and strata.}
+\caption{Route evaluation with the model, default weights $(0.4, 0.3, 0.3)$, no filters.
+``Available'' is what the coolest candidate offered; ``Cooling'' is the reduction in
+\emph{mean} predicted temperature of the recommended route against the shortest, and
+``Peak'' the reduction in the \emph{hottest} sampled point along it. Columns are averaged
+over all evaluations, including those where the shortest route was kept. Lower blocks: the
+filters re-applied one at a time (stratified sample), and the four weightings without
+filters.}
 \label{tab:routes}
 \small
 \begin{tabular}{lrrrrrr}
@@ -1105,42 +1242,45 @@ threshold at $\tau = 1.3$, pooled over all hours and strata.}
 & Available (\si{\celsius}) & Cooling (\si{\celsius}) & Peak (\si{\celsius}) &
 Canopy gain (pp) & Detour (\%) & Changed (\%) \\
 \midrule
-\multicolumn{7}{l}{\emph{By time of day}} \\
-10:00 & 0.31 & 0.000 & 0.000 & $+0.00$ & 0.00 & 0.0 \\
-13:00 & 0.51 & 0.040 & 0.033 & $+0.17$ & 0.24 & 3.3 \\
-16:00 & 0.49 & 0.018 & 0.018 & $+0.13$ & 0.00 & 1.7 \\
+\multicolumn{7}{l}{\emph{Stratified sample, by time of day}} \\
+10:00 & 0.28 & 0.211 & 0.083 & $+1.59$ & 21.7 & 63.3 \\
+13:00 & 0.49 & 0.349 & 0.083 & $+1.63$ & 22.0 & 63.3 \\
+16:00 & 0.46 & 0.326 & 0.035 & $+1.70$ & 22.0 & 63.3 \\
 \midrule
 \multicolumn{7}{l}{\emph{By canopy stratum}} \\
-Low (1.6\%)   & 0.26 & 0.000 & 0.000 & $+0.00$ & 0.00 & 0.0 \\
-Mid (10.8\%)  & 0.43 & 0.018 & 0.012 & $+0.03$ & 0.24 & 1.7 \\
-High (24.6\%) & 0.62 & 0.040 & 0.039 & $+0.27$ & 0.00 & 3.3 \\
+Low (1.3\%)   & 0.27 & 0.238 & 0.047 & $+1.11$ & 18.3 & 78.3 \\
+Mid (10.4\%)  & 0.38 & 0.293 & 0.061 & $+1.78$ & 23.6 & 65.0 \\
+High (23.3\%) & 0.57 & 0.355 & 0.094 & $+2.03$ & 23.8 & 46.7 \\
+Cross-stratum & 0.60 & 0.495 & $-0.001$ & $+1.88$ & 17.7 & 75.0 \\
 \midrule
-\multicolumn{7}{l}{\emph{Minimum-cooling threshold (\si{\celsius}), all hours and strata pooled}} \\
-0.00 & --- & 0.125 & --- & --- & 5.92 & 43.9 \\
-0.25 & --- & 0.107 & --- & --- & 3.07 & 18.3 \\
-0.50 & --- & 0.082 & --- & --- & 2.14 & 11.1 \\
-1.00 & --- & 0.019 & --- & --- & 0.08 & 1.7 \\
+\multicolumn{7}{l}{\emph{Filters re-applied (min.\ cooling / detour cap), stratified}} \\
+none / none   & --- & 0.295 & --- & --- & 21.9 & 63.3 \\
+none / 1.3$\times$ & --- & 0.107 & --- & --- & 6.3 & 48.3 \\
+\SI{0.5}{\celsius} / none & --- & 0.230 & --- & --- & 14.6 & 21.1 \\
+\SI{1}{\celsius} / none & --- & 0.143 & --- & --- & 8.4 & 8.9 \\
+\SI{1}{\celsius} / 1.3$\times$ (old) & --- & 0.006 & --- & --- & 0.0 & 0.6 \\
+\midrule
+\multicolumn{7}{l}{\emph{Weightings (heat / shade / distance), no filters, stratified}} \\
+distance-led (0.2/0.2/0.6) & --- & 0.091 & --- & --- & 4.2 & 32.8 \\
+heat-led (0.4/0.3/0.3) & --- & 0.295 & --- & --- & 21.9 & 63.3 \\
+shade-led (0.2/0.6/0.2) & --- & 0.283 & --- & --- & 25.6 & 72.2 \\
+heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Both available and realised cooling grow from morning to late afternoon, as expected once
-solar load has accumulated, though the jump from 10:00 to 13:00 is sharper than the one from
-13:00 to 16:00. The canopy-stratum block shows the gradient we built the sampler to find: the
-high-canopy stratum offers more than double the available cooling of the low-canopy stratum
-(\SI{0.62}{\celsius} against \SI{0.26}{\celsius}) and is rerouted roughly three times as
-often. The threshold block confirms what we found earlier at a smaller sample: the
-\emph{threshold}, not the weights, decides how interventionist the system is --- relaxing it
-to \SI{0.25}{\celsius} raises the intervention rate from \SI{1.7}{\percent} to
-\SI{18}{\percent} for a \SI{3.1}{\percent} mean detour, and dropping it altogether reroutes
-\SI{43.9}{\percent} of pair--hours. Sweeping the weights (Figure~\ref{fig:tradeoff}) barely
-moves anything by comparison --- that sweep is run at the default \SI{1.0}{\celsius}
-threshold, where over \SI{98}{\percent} of pair--hours fall back to the shortest route
-whatever the weighting, so there is no decision left for the weights to influence. Even a
-heat-only weighting $(1, 0, 0)$ reroutes the same \SI{1.7}{\percent}. The
-\SI{43.9}{\percent} figure at threshold zero shows the scorer does prefer a non-shortest
-candidate often enough; it is the \SI{1}{\celsius} margin, which those preferred candidates
-rarely clear, that suppresses the intervention.
+\paragraph{The weights now decide.}
+Under the filters, every weighting rerouted the same \SI{1.7}{\percent} and the weight sweep
+was uninformative. Without them the weights span the whole range: a distance-led weighting
+reroutes \SI{32.8}{\percent} of pair--hours at a \SI{4.2}{\percent} mean detour, heat-only
+\SI{87.2}{\percent} at \SI{48.6}{\percent} (Table~\ref{tab:routes},
+Figure~\ref{fig:tradeoff}). Cooling grows from morning to the afternoon hours, as expected
+once solar load has accumulated, while the reroute rate does not move with the hour: the
+model predicts a slightly different temperature surface at 10:00 and 16:00, but almost the
+same \emph{ordering} of candidates, and per-trip normalisation sees only the ordering. What
+the predicted-temperature evaluation cannot say is how much of this cooling is real, and how
+much more a better candidate set would offer; Section~\ref{sec:coolest} answers both on the
+observed scene.
 
 \begin{figure}[H]
 \centering
@@ -1155,22 +1295,34 @@ rarely clear, that suppresses the intervention.
   \includegraphics[width=\textwidth]{route_examples.png}
   \caption{Two pairs where the recommendation differs.}
 \end{subfigure}
-\caption{Route-level behaviour. Left: mean cooling against mean detour for four weightings
-and four detour caps (annotated); the weightings are nearly indistinguishable, only the cap
-and threshold move the outcome. Right: shortest (dashed) versus recommended (solid) path for
-two pairs where the recommendation changed --- one at no distance cost at all, one trading
-\SI{15}{\percent} extra distance for \SI{1.1}{\celsius}.}
+\caption{Route-level behaviour with the model, no minimum-cooling rule. Left: mean cooling
+against mean detour for four weightings, each at detour caps of $1.1$--$1.5\times$ and
+without a cap (annotated). Right: shortest (dashed) versus recommended (solid) path at the
+default weights for two pairs: one \SI{1.1}{\celsius} cooler at no extra length, and the
+largest predicted cooling in the sample, \SI{3.0}{\celsius} for a route through park trails
+\SI{212}{\percent} longer than the shortest --- including a short out-and-back to an offset
+waypoint. Without a limit, choices like the second are exactly what a weight has to price.}
 \end{figure}
+
+\paragraph{Comparison with Cool Routes.}
+Cool Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}. Our
+unfiltered rate is now similar (\SIrange{63}{75}{\percent}) but not comparable: it is bought
+with a \SI{20}{\percent} mean detour on \SI{70}{\metre} surface temperature, whereas Cool
+Routes reroutes within a dense campus graph on \SI{1}{\metre} mean radiant temperature, where
+a shaded sidewalk one block over is visible. The fair comparison is the observed-surface
+result of Section~\ref{sec:coolest}: within $1.3\times$, \SI{45.6}{\percent} of our trips
+have a route at least \SI{0.5}{\celsius} cooler.
 
 \paragraph{Caveats.}
 These are \emph{predicted} differences from a model whose strict-split anomaly RMSE
 (\SI{3.62}{\celsius}) exceeds almost every cooling margin in Table~\ref{tab:routes}; the
 defensible claim is that the system \emph{ranks} candidates, which
 Section~\ref{sec:robust-results} supports at \SI{72.7}{\percent} pairwise accuracy, not that
-the per-route degree values are accurate. The canopy stratification also means this is not a
-worst-case estimate: even the high-canopy stratum, sampled to be the most favourable case,
-still changes only \SI{3.3}{\percent} of pair--hours (Table~\ref{tab:routes}), so stratifying
-away from a uniform draw made the headline number more defensible, not less. We also tested,
+the per-route degree values are accurate. Section~\ref{sec:obsvspred} checks that ranking
+against the observed scene, and Section~\ref{sec:coolest} replaces the model with the scene
+altogether. The canopy stratification also means the sample is not representative of LA
+walks: it over-weights leafy neighbourhoods by design, and the cross-stratum pairs over-weight
+trips that cross a canopy gradient. We also tested,
 and rolled back, a building-shadow feature meant to probe the detection-limit argument
 directly: a neighbourhood-mean sun-exposure covariate derived from LA County building
 footprints \citep{lacounty2023lariac} was a net negative in the temperature model, taking
@@ -1181,7 +1333,11 @@ read this as consistent with --- not a refutation of --- the detection-limit arg
 \SI{70}{\metre} LST
 and a neighbourhood-mean shadow feature share the same blind spot, sidewalk-scale shade, so
 neither can confirm or deny it from this data. Resolving that needs the per-point shadow
-signal used directly as routing cost, listed in Section~\ref{sec:remaining}.
+signal used directly as routing cost, listed in Section~\ref{sec:remaining}. The
+observed-surface search of Section~\ref{sec:coolest} narrows the argument: at
+\SI{70}{\metre} there \emph{is} cooler routing to be had, and most of the shortfall came
+from the candidate sample; what remains specific to resolution is shade narrower than a
+pixel.
 
 \subsection{Results: Olympic venues --- where the heat is, and where a route could help}
 \label{sec:venues}
@@ -1251,12 +1407,15 @@ We then route to them: \num{34} trips from random built-up points
 and routed to their nearest venue --- \num{134} trips, \num{402} trip--hours, none
 unroutable. Following the review the candidate cap was raised from \num{5} to \num{8} with
 four extra pairs of offset waypoints, giving \textbf{7.50 candidates per trip} of which
-\num{5.33} survive the detour cap. (We call the second group ``sampled origins'' rather than
+\num{5.33} survive the detour cap. This venue run predates the removal of the hard filters
+(Section~\ref{sec:routing-approach}) and still applies them ($\tau = 1.3$, \SI{1}{\celsius}
+minimum cooling), so its reroute rates are comparable with the filtered rows of
+Table~\ref{tab:routes}, not with the unfiltered ones. (We call the second group ``sampled origins'' rather than
 addresses: they are random points on built-up land, not reverse-geocoded street addresses.)
 
 The headline is that \textbf{more candidates did not produce more reroutes}:
-\SI{1.7}{\percent} of trip--hours change, the same rate as the five-candidate stratified
-sample of Table~\ref{tab:routes}. The extra candidates do raise the cooling that exists ---
+\SI{1.7}{\percent} of trip--hours change, the same rate the five-candidate stratified
+sample showed under the same filters with the original model. The extra candidates do raise the cooling that exists ---
 \SI{10.9}{\percent} of trip--hours now have \emph{some} candidate at least
 \SI{1}{\celsius} cooler --- but only \SI{2.0}{\percent} have one that also fits inside
 $\tau = 1.3$, because the cap removes \SI{29.0}{\percent} of all \num{3015} scored
@@ -1297,9 +1456,10 @@ As a concrete sanity check rather than a new experiment, we also ran the system 
 named student-housing addresses within walking distance of USC, each routed to Grace Ford
 Salvatori Hall (geocoded via OpenStreetMap Nominatim, not sampled). Table~\ref{tab:usc}
 reports the result at \num{10}, \num{13} and \num{16}:00 (\num{30} pair--hours total, up to
-\num{5} ranked candidates per pair as in Section~\ref{sec:routing-approach}): none
-of the ten routes changed. This is not a failure of the system so much as confirmation of
-the canopy-stratum pattern in Table~\ref{tab:routes} on a real, legible sample --- every one
+\num{5} ranked candidates per pair as in Section~\ref{sec:routing-approach}, and like the
+venue run under the old filters): none of the ten routes changed. This is not a failure of
+the system so much as confirmation of the canopy-stratum pattern the filtered stratified
+sample showed (\texttt{route\_by\_stratum\_filtered.csv}) on a real, legible sample --- every one
 of these addresses falls in or near the low-canopy stratum (\SI{0}{\percent}--\SI{4}{\percent}
 canopy within \SI{100}{\metre}), the dense, heavily paved blocks immediately south of campus
 offer essentially nothing to reroute around, and the model correctly recommends staying on
@@ -1431,7 +1591,11 @@ All results in this report are produced by scripts in the project repository:
 \texttt{build\_dataset.py} (data fusion, Table~\ref{tab:funnel}), \texttt{train.py} (shipped
 model), \texttt{experiments.py} (Tables~\ref{tab:features} and~\ref{tab:models}),
 \texttt{robustness.py} (Section~\ref{sec:robust-results}), \texttt{evaluate\_routes.py}
-(Section~\ref{sec:routes}), \texttt{dynamic\_features.py} (Section~\ref{sec:static-dynamic};
+(Section~\ref{sec:routes}; \texttt{--filtered} reproduces the old hard filters),
+\texttt{coolest\_routes.py} (Section~\ref{sec:coolest}; \texttt{--stage graphs} downloads the
+OpenStreetMap networks, \texttt{--stage score} needs the granules, which
+\texttt{fetch\_ecostress.py} downloads), \texttt{rebuild\_pair\_lists.py} (recovers the pair
+lists of Section~\ref{sec:routes} from the committed route cache), \texttt{dynamic\_features.py} (Section~\ref{sec:static-dynamic};
 it fetches and caches the ERA5 air temperature itself), \texttt{observed\_vs\_predicted.py}
 (Section~\ref{sec:obsvspred}, offline --- it reads the granules and the route cache),
 \texttt{venues.py} (Section~\ref{sec:venues}), \texttt{date\_aware.py}
