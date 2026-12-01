@@ -30,7 +30,7 @@ from shadewalk.landcover import LandCover
 from shadewalk.recommend import Recommender
 from shadewalk.ecostress import find_granules
 from shadewalk.routing import FreeRouteClient, ORSClient, haversine
-from shadewalk.scoring import decide, scoring_settings
+from shadewalk.scoring import decide_with, scoring_settings
 
 from scripts.evaluate_routes import EVAL_HOURS, QuotaExceeded, _copy, cached_candidates
 from scripts.observed_vs_predicted import SceneLST
@@ -267,8 +267,7 @@ def main():
             continue
         for hour in EVAL_HOURS:
             stats = [rec._stats(r, hour, use_model=True) for r in routes]
-            d = decide([s for s in map(_copy, stats)], sc["weights"], sc["max_detour"],
-                       sc["min_cooling_c"])
+            d = decide_with([s for s in map(_copy, stats)], sc)
             short, best = d.shortest, d.chosen
             elig = [s for s in d.ranked if s.eligible]
             rows.append({"pair": int(p["pair"]), "kind": p["kind"], "venue": p["venue"],

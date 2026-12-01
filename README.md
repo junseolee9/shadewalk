@@ -13,7 +13,7 @@ the shortest route, since night-time safety scoring is future work.
 | 2. Target | `shadewalk/dataset.py` | Two targets: absolute `lst_c`, and the **within-scene anomaly** `dlst_c = lst_c − scene_mean_c`. The anomaly is what ships — three quarters of the LST variance is between scenes, which a router never compares |
 | 3. Model | `shadewalk/model.py` | Random forest on `lat, lon, canopy_100m, impervious_100m, elevation_m, hour`; linear baseline; four CV designs, of which **spatial + temporal** (unseen blocks *and* unseen dates) is the one reported |
 | 4. Routes | `shadewalk/routing.py` | `foot-walking` alternative routes plus perpendicular side-point routes, de-duplicated at 90 % overlap, capped at `routing.max_candidates`, sampled every 50 m |
-| 5. Rank | `shadewalk/scoring.py`, `recommend.py` | score = a·heat + b·(no shade) + c·distance after min–max normalisation within the candidate set. No hard filters by default; `--filtered` re-applies the earlier ones (≤ 1.3× detour, ≥ 1 °C cooling) and writes `*_filtered` tables |
+| 5. Rank | `shadewalk/scoring.py`, `recommend.py` | score = −a·cooling/H − b·canopy gain/S + c·extra length/D, each measured against the trip's shortest route and divided by a scale fixed across trips (`scoring.scales`), so a weight is an exchange rate. No hard filters by default; `--filtered` re-applies the earlier filters (≤ 1.3× detour, ≥ 1 °C cooling, per-trip min–max) and `--per-trip` only the old normalisation, writing `*_filtered` / `*_pertrip` tables |
 
 All thresholds, weights and the feature list live in `config.yaml`.
 

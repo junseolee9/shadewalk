@@ -306,7 +306,7 @@ def fig_route_examples(cfg, out):
     from shadewalk.landcover import LandCover
     from shadewalk.recommend import Recommender
     from shadewalk.routing import ORSClient, Route
-    from shadewalk.scoring import decide
+    from shadewalk.scoring import decide_with
 
     ev = cfg.path("reports", "tables_dir") / "route_eval.csv"
     root = cfg.path("data", "dataset_csv").parent.parent / "cache" / "routes"
@@ -341,7 +341,7 @@ def fig_route_examples(cfg, out):
         routes = [Route(r["name"], [tuple(c) for c in r["coords"]], r["distance_m"], r["source"])
                   for r in route_dicts]
         stats = [rec._stats(r, row["hour"], True) for r in routes]  # figure only; shade not needed
-        dec = decide(stats, sc["weights"], sc["max_detour"], sc["min_cooling_c"])
+        dec = decide_with(stats, sc)
         for r in routes:
             lon, lat = zip(*r.coords)
             if r.name == dec.chosen.name:

@@ -43,3 +43,37 @@ def test_config_defaults_unfiltered_and_legacy_block_present():
     old = scoring_settings(cfg, filtered=True)
     assert old["max_detour"] == 1.3 and old["min_cooling_c"] == 1.0
     assert old["weights"] == sc["weights"]
+
+
+SCALES = {"heat_c": 1.0, "shade_pp": 10.0, "detour": 1.0}
+
+
+def test_fixed_scale_is_an_exchange_rate():
+    # "near": 0.4 degC for +10 %; "far": 3 degC for +60 %
+    heat_led = decide(routes(), {"heat": 0.5, "no_shade": 0.0, "distance": 0.5},
+                      normalization="fixed", scales=SCALES)
+    assert heat_led.chosen.name == "far"        # 3 degC beats 0.6 detour units at 1:1
+    dist_led = decide(routes(), {"heat": 0.1, "no_shade": 0.0, "distance": 0.9},
+                      normalization="fixed", scales=SCALES)
+    assert dist_led.chosen.name == "short"      # 0.1*3 < 0.9*0.6 and 0.1*0.4 < 0.9*0.1
+    assert dist_led.shortest.score == 0.0
+
+
+def test_fixed_scale_ignores_tiny_spreads_that_per_trip_inflates():
+    tiny = [RouteStats("short", 1000, 40.00, 45.0, 5.0), RouteStats("alt", 1150, 39.95, 45.0, 5.0)]
+    w = {"heat": 0.6, "no_shade": 0.0, "distance": 0.4}
+    assert decide([*map(_cp, tiny)], w).chosen.name == "alt"                 # 0.05 degC -> full scale
+    assert decide([*map(_cp, tiny)], w, normalization="fixed",
+                  scales=SCALES).chosen.name == "short"                   # 0.05 degC is worth little
+
+
+def test_config_uses_fixed_scales_and_legacy_keeps_per_trip():
+    cfg = load_config()
+    assert scoring_settings(cfg)["normalization"] == "fixed"
+    assert set(scoring_settings(cfg)["scales"]) == {"heat_c", "shade_pp", "detour"}
+    assert scoring_settings(cfg, filtered=True)["normalization"] == "per_trip"
+
+
+def _cp(s):
+    from dataclasses import replace
+    return replace(s)

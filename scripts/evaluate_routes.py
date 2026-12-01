@@ -26,7 +26,7 @@ from shadewalk.config import load_config  # noqa: E402
 from shadewalk.landcover import LandCover  # noqa: E402
 from shadewalk.recommend import Recommender  # noqa: E402
 from shadewalk.routing import FreeRouteClient, ORSClient, Route, haversine  # noqa: E402
-from shadewalk.scoring import decide, scoring_settings  # noqa: E402
+from shadewalk.scoring import decide_with, scoring_settings  # noqa: E402
 
 log = logging.getLogger(__name__)
 EVAL_HOURS = (10, 13, 16)
@@ -285,6 +285,9 @@ def main():
     ap.add_argument("--filtered", action="store_true",
                     help="apply the legacy filters (config scoring_filtered: 1.3x detour cap, "
                          "1 degC minimum cooling) and write tables with a _filtered suffix")
+    ap.add_argument("--per-trip", action="store_true",
+                    help="score with the earlier per-trip min-max normalisation instead of the "
+                         "fixed scales, writing tables with a _pertrip suffix")
     args = ap.parse_args()
     if args.uniform and args.cross:
         ap.error("--uniform and --cross are different sampling designs; pick one")
@@ -304,7 +307,8 @@ def main():
     # of entirely different coordinates under the same pair_%04d names.
     cache = cache / args.provider / mode
     cache.mkdir(parents=True, exist_ok=True)
-    suffix = ("" if mode == "stratified" else f"_{mode}") + ("_filtered" if args.filtered else "")
+    suffix = (("" if mode == "stratified" else f"_{mode}") + ("_filtered" if args.filtered else "")
+              + ("_pertrip" if args.per_trip and not args.filtered else ""))
     # an offline run never calls the API, so it must not demand a key
     key = "offline-no-calls" if args.offline else None
     router = (ORSClient(cfg, api_key=key) if args.provider == "ors"
@@ -333,7 +337,10 @@ def main():
     lc = LandCover.from_config(cfg)
     rec = Recommender(cfg, model.load(cfg), router, lc)
     sc = scoring_settings(cfg, args.filtered)
-    log.info("filters: max_detour=%s, min_cooling_c=%s", sc["max_detour"], sc["min_cooling_c"])
+    if args.per_trip:
+        sc["normalization"] = "per_trip"
+    log.info("filters: max_detour=%s, min_cooling_c=%s | normalization=%s",
+             sc["max_detour"], sc["min_cooling_c"], sc.get("normalization", "per_trip"))
 
     log.info("Scoring %d pairs at hours %s%s", len(pairs), EVAL_HOURS,
              " (offline: cached pairs only)" if args.offline else "")
@@ -353,8 +360,7 @@ def main():
         for hour in EVAL_HOURS:
             stats = [rec._stats(r, hour, use_model=True) for r in routes]
 
-            base = decide([s for s in map(_copy, stats)], sc["weights"],
-                          sc["max_detour"], sc["min_cooling_c"])
+            base = decide_with([s for s in map(_copy, stats)], sc)
             short, best = base.shortest, base.chosen
             # Cooling still reachable *after* the detour cap: `base.ranked` carries the
             # eligibility decide() just made, so this is the pre-cap column's in-cap twin.
@@ -404,7 +410,7 @@ def main():
             for detour in DETOUR_CAPS:
                 for wname, w in WEIGHT_SETS.items():
                     for min_cool in MIN_COOLING:
-                        d2 = decide([s for s in map(_copy, stats)], w, detour, min_cool)
+                        d2 = decide_with([s for s in map(_copy, stats)], sc, w, detour, min_cool)
                         sens.append({"pair": int(p["pair"]), "hour": hour,
                                      "max_detour": _label(detour),
                                      "weights": wname, "min_cooling_c": _label(min_cool),

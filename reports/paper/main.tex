@@ -506,32 +506,39 @@ scored on the same surface it is at least as cool in \num{74} of \num{79} trips 
 $1.3\times$ and \num{77} of \num{79} at $1.5\times$.
 
 \paragraph{Scoring, without hard filters.}
-Among the candidates we minimise
+Every criterion is measured against the trip's shortest route $r_0$ and divided by a scale
+that is the same for every trip, and among the candidates we minimise
 \begin{equation}
-  \text{score}(r) = w_h \, \tilde{H}(r) + w_s \, \bigl(1 - \tilde{S}(r)\bigr) + w_d \, \tilde{D}(r)
+  \text{score}(r) = -\,w_h \frac{T(r_0) - T(r)}{H} \;-\; w_s \frac{C(r) - C(r_0)}{S}
+                    \;+\; w_d \frac{L(r)/L(r_0) - 1}{D}
 \end{equation}
-where $\tilde{H}$, $\tilde{S}$, $\tilde{D}$ are mean predicted temperature, mean canopy
-fraction and length, each min--max normalised \emph{across the candidate set for that trip}
-so that the three criteria enter on a common \num{0}--\num{1} scale rather than in degrees,
-percent and metres. Default weights are $(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$.
+where $T$, $C$ and $L$ are a route's mean temperature, mean canopy fraction and length. The
+shortest route scores $0$, so a detour is chosen only if the cooling and canopy it buys
+outweigh its extra length at the rate the weights set. Default weights are
+$(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$.
 
-Earlier versions of this system wrapped the score in two hard filters: candidates longer
-than $\tau = 1.3\times$ the shortest were discarded before scoring, and the shortest route
-was kept unless the winner was at least \SI{1}{\celsius} cooler. The review pointed out that
-both thresholds are arbitrary and that, together, they made the weights irrelevant. Both
-are now off by default; the old settings remain available (\texttt{--filtered}) and the
-results they produced are kept alongside the new ones, so Section~\ref{sec:routes} reports
-both. Removing them exposes the real weakness of per-trip min--max normalisation: the best
-and worst candidate of every set receive 0 and 1 on each axis however small the real
-difference, so a \SI{0.1}{\celsius} spread counts as much as a \SI{3}{\celsius} one.
+The scales are the size of a large difference in each criterion: the 90th percentile, over
+trips, of the largest difference among that trip's candidates. For the model-scored ORS
+candidates of Section~\ref{sec:routes} they are $H = \SI{1.26}{\celsius}$ of predicted
+cooling, $S = \num{4.64}$ canopy points and $D = 1.03$ (\SI{103}{\percent} extra length);
+for the observed-surface graph search of Section~\ref{sec:coolest}, which compares heat and
+length only, $H = \SI{2.90}{\celsius}$ and $D = 1.92$. With the scales fixed, a weight is
+one exchange rate shared by every trip: with heat weight $w_h$ and distance weight $w_d$,
+a detour is worth taking if it cools by more than
+$\frac{w_d}{w_h}\cdot\frac{H}{D}$ degrees per unit of extra length --- at the defaults,
+\SI{0.09}{\celsius} per \SI{10}{\percent}.
 
-For the observed-temperature analysis we therefore normalise by \emph{fixed} scales taken
-from the measured spread over all trips: heat as cooling relative to the shortest path
-divided by $H$, the 90th percentile of the coolest route's cooling (\SI{2.90}{\celsius}),
-and detour as extra length divided by $D$, the 90th percentile of the coolest route's
-extra length ($1.92$, i.e.\ \SI{192}{\percent}). With both scales fixed a weight becomes one
-exchange rate shared by every trip: under heat weight $w$, a route is worth taking if it
-cools by more than $\frac{1-w}{w}\cdot\frac{H}{D}$ degrees per unit of extra length.
+Earlier versions of this system normalised each criterion min--max \emph{within the trip's
+candidate set} and wrapped the score in two hard filters: candidates longer than
+$\tau = 1.3\times$ the shortest were discarded before scoring, and the shortest route was
+kept unless the winner was at least \SI{1}{\celsius} cooler. Per-trip normalisation gives
+the best and worst candidate of every set 0 and 1 on each axis however small the real
+difference, so a \SI{0.1}{\celsius} spread counts as much as a \SI{3}{\celsius} one and a
+weight has no fixed meaning; the filters were needed partly to compensate, and the review
+pointed out that both thresholds are arbitrary and that together they made the weights
+irrelevant. The filters are now off and the scales fixed by default; both old behaviours
+remain available (\texttt{--filtered}, \texttt{--per-trip}) and the results they produced
+are kept alongside the new ones, so Section~\ref{sec:routes} reports all three.
 
 \paragraph{One score is not the whole picture.}
 A single weighted score hides the structure of the choice, so we also report the problem in
@@ -1010,9 +1017,10 @@ is. Third, with every candidate eligible the coolest one is the shortest route i
 and the weights have a real decision to make --- unlike under the cap, where that share was
 \SI{42.9}{\percent}.
 
-Panel (b) also shows the cost of per-trip normalisation: every axis spans
-\numrange{0}{1} in every trip, whether the candidates differ by \SI{0.05}{\celsius} or
-\SI{3}{\celsius}. The fixed-scale weighting of the next subsection removes that.
+Panel (b) is drawn with per-trip normalisation for readability, and shows why the scorer no
+longer uses it: every axis spans \numrange{0}{1} in every trip, whether the candidates differ
+by \SI{0.05}{\celsius} or \SI{3}{\celsius}. The recommendations themselves (stars and heavy
+lines) come from the fixed-scale score.
 
 \subsection{Results: the full spread, and the coolest route found}
 \label{sec:coolest}
@@ -1324,26 +1332,35 @@ pairs offer more (median \SI{0.33}{\celsius}, \SI{18.3}{\percent} at \SI{1}{\cel
 trip that runs from paved to leafy blocks should.
 
 \paragraph{What the system recommends without filters.}
-With the default weights and no filters the system leaves the shortest route in
-\textbf{\SI{63.3}{\percent} of stratified and \SI{75.0}{\percent} of cross-stratum
-pair--hours}, for a mean predicted cooling of \SI{0.30}{\celsius} and \SI{0.50}{\celsius}
-and a mean detour of \SI{21.9}{\percent} and \SI{17.7}{\percent}
+With the default weights, fixed scales and no filters the system leaves the shortest route
+in \textbf{\SI{65.6}{\percent} of stratified and \SI{88.3}{\percent} of cross-stratum
+pair--hours}, for a mean predicted cooling of \SI{0.29}{\celsius} and \SI{0.58}{\celsius}
+and a mean detour of \SI{21.4}{\percent} and \SI{24.6}{\percent}
 (Table~\ref{tab:routes}). The earlier headline --- \SI{1.7}{\percent} rerouted --- was a
 property of the filters, not of the scorer: re-applying only the \SI{1}{\celsius} rule takes
-the rate to \SI{8.9}{\percent}, re-applying only the $1.3\times$ cap to \SI{48.3}{\percent},
-and both together to \SI{0.6}{\percent}. Three cautions qualify the higher rate. The
-cooling is in the \emph{mean}, not the peak: the hottest sampled point along the chosen
-route is only \SI{0.07}{\celsius} cooler on average, and for the cross pairs no cooler at
-all, so a detour typically dilutes exposure rather than avoiding the hottest block. In
-\num{8} of \num{159} changed pair--hours the chosen route is predicted to be \emph{warmer}
-than the shortest, traded for canopy or length. And the reroute rate is highest in the
-\emph{low}-canopy stratum (\SI{78.3}{\percent}), where the available cooling is smallest:
-per-trip normalisation stretches a \SI{0.1}{\celsius} spread across the full scale, which is
-the artefact the fixed scales of Section~\ref{sec:coolest} remove.
+the rate to \SI{8.9}{\percent}, re-applying only the $1.3\times$ cap to \SI{52.2}{\percent},
+and both together to \SI{1.1}{\percent} (\SI{0.6}{\percent} with the old per-trip scaling).
+
+The high rate is what the default weights ask for, and the fixed scales make that legible.
+At $(0.4, 0.3, 0.3)$ a detour is preferred if it cools by more than \SI{0.09}{\celsius} per
+\SI{10}{\percent} of extra length, and each percentage point of extra canopy counts as
+\SI{0.20}{\celsius}. That is a cheap price for distance: in the low-canopy stratum, where the
+available cooling is smallest, \SI{75.0}{\percent} of pair--hours still move, trading a
+median \SI{0.23}{\celsius} for \SI{13}{\percent} extra length, and a third of all changes
+(\SI{35.6}{\percent}) cool by less than \SI{0.1}{\celsius} and are bought mainly by canopy.
+Per-trip scaling gives almost the same rates (\SI{63.3}{\percent} and \SI{75.0}{\percent},
+\texttt{route\_eval\_pertrip.csv}) but hides why; with fixed scales the weight is a stated
+exchange rate that a user or planner can choose, as Table~\ref{tab:coolweights} does on the
+observed surface. Two further cautions qualify the rate. The cooling is in the \emph{mean},
+not the peak: the hottest sampled point along the chosen route is only \SI{0.03}{\celsius}
+cooler on average, so a detour typically dilutes exposure rather than avoiding the hottest
+block. And in \num{9} of \num{171} changed pair--hours the chosen route is predicted to be
+\emph{warmer} than the shortest, traded for canopy.
 
 \begin{table}[H]
 \centering
-\caption{Route evaluation with the model, default weights $(0.4, 0.3, 0.3)$, no filters.
+\caption{Route evaluation with the model, default weights $(0.4, 0.3, 0.3)$, fixed scales
+(\SI{1.26}{\celsius}, \num{4.64} canopy points, $1.03\times$ extra length), no filters.
 ``Available'' is what the coolest candidate offered; ``Cooling'' is the reduction in
 \emph{mean} predicted temperature of the recommended route against the shortest, and
 ``Peak'' the reduction in the \emph{hottest} sampled point along it. Columns are averaged
@@ -1358,27 +1375,27 @@ filters.}
 Canopy gain (pp) & Detour (\%) & Changed (\%) \\
 \midrule
 \multicolumn{7}{l}{\emph{Stratified sample, by time of day}} \\
-10:00 & 0.28 & 0.211 & 0.083 & $+1.59$ & 21.7 & 63.3 \\
-13:00 & 0.49 & 0.349 & 0.083 & $+1.63$ & 22.0 & 63.3 \\
-16:00 & 0.46 & 0.326 & 0.035 & $+1.70$ & 22.0 & 63.3 \\
+10:00 & 0.28 & 0.190 & 0.016 & $+1.74$ & 20.5 & 63.3 \\
+13:00 & 0.49 & 0.352 & 0.027 & $+1.70$ & 21.7 & 66.7 \\
+16:00 & 0.46 & 0.326 & 0.036 & $+1.76$ & 22.0 & 66.7 \\
 \midrule
 \multicolumn{7}{l}{\emph{By canopy stratum}} \\
-Low (1.3\%)   & 0.27 & 0.238 & 0.047 & $+1.11$ & 18.3 & 78.3 \\
-Mid (10.4\%)  & 0.38 & 0.293 & 0.061 & $+1.78$ & 23.6 & 65.0 \\
-High (23.3\%) & 0.57 & 0.355 & 0.094 & $+2.03$ & 23.8 & 46.7 \\
-Cross-stratum & 0.60 & 0.495 & $-0.001$ & $+1.88$ & 17.7 & 75.0 \\
+Low (1.3\%)   & 0.27 & 0.229 & 0.037 & $+1.08$ & 14.7 & 75.0 \\
+Mid (10.4\%)  & 0.38 & 0.304 & 0.063 & $+1.83$ & 24.5 & 70.0 \\
+High (23.3\%) & 0.57 & 0.334 & $-0.021$ & $+2.28$ & 25.1 & 51.7 \\
+Cross-stratum & 0.60 & 0.578 & 0.006 & $+2.13$ & 24.6 & 88.3 \\
 \midrule
 \multicolumn{7}{l}{\emph{Filters re-applied (min.\ cooling / detour cap), stratified}} \\
-none / none   & --- & 0.295 & --- & --- & 21.9 & 63.3 \\
-none / 1.3$\times$ & --- & 0.107 & --- & --- & 6.3 & 48.3 \\
-\SI{0.5}{\celsius} / none & --- & 0.230 & --- & --- & 14.6 & 21.1 \\
+none / none   & --- & 0.289 & --- & --- & 21.4 & 65.6 \\
+none / 1.3$\times$ & --- & 0.109 & --- & --- & 6.4 & 52.2 \\
+\SI{0.5}{\celsius} / none & --- & 0.230 & --- & --- & 14.5 & 21.1 \\
 \SI{1}{\celsius} / none & --- & 0.143 & --- & --- & 8.4 & 8.9 \\
-\SI{1}{\celsius} / 1.3$\times$ (old) & --- & 0.006 & --- & --- & 0.0 & 0.6 \\
+\SI{1}{\celsius} / 1.3$\times$ & --- & 0.013 & --- & --- & 0.0 & 1.1 \\
 \midrule
 \multicolumn{7}{l}{\emph{Weightings (heat / shade / distance), no filters, stratified}} \\
-distance-led (0.2/0.2/0.6) & --- & 0.091 & --- & --- & 4.2 & 32.8 \\
-heat-led (0.4/0.3/0.3) & --- & 0.295 & --- & --- & 21.9 & 63.3 \\
-shade-led (0.2/0.6/0.2) & --- & 0.283 & --- & --- & 25.6 & 72.2 \\
+distance-led (0.2/0.2/0.6) & --- & 0.152 & --- & --- & 7.0 & 39.4 \\
+heat-led (0.4/0.3/0.3) & --- & 0.289 & --- & --- & 21.4 & 65.6 \\
+shade-led (0.2/0.6/0.2) & --- & 0.278 & --- & --- & 24.6 & 73.3 \\
 heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
 \bottomrule
 \end{tabular}
@@ -1387,12 +1404,12 @@ heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
 \paragraph{The weights now decide.}
 Under the filters, every weighting rerouted the same \SI{1.7}{\percent} and the weight sweep
 was uninformative. Without them the weights span the whole range: a distance-led weighting
-reroutes \SI{32.8}{\percent} of pair--hours at a \SI{4.2}{\percent} mean detour, heat-only
+reroutes \SI{39.4}{\percent} of pair--hours at a \SI{7.0}{\percent} mean detour, heat-only
 \SI{87.2}{\percent} at \SI{48.6}{\percent} (Table~\ref{tab:routes},
 Figure~\ref{fig:tradeoff}). Cooling grows from morning to the afternoon hours, as expected
-once solar load has accumulated, while the reroute rate does not move with the hour: the
-model predicts a slightly different temperature surface at 10:00 and 16:00, but almost the
-same \emph{ordering} of candidates, and per-trip normalisation sees only the ordering. What
+once solar load has accumulated, while the reroute rate barely moves with the hour
+(\SIrange{63}{67}{\percent}): the model predicts a different temperature level at 10:00 and
+16:00 but almost the same \emph{ordering} of candidates. What
 the predicted-temperature evaluation cannot say is how much of this cooling is real, and how
 much more a better candidate set would offer; Section~\ref{sec:coolest} answers both on the
 observed scene.
@@ -1410,7 +1427,7 @@ observed scene.
   \includegraphics[width=\textwidth]{route_examples.png}
   \caption{Two pairs where the recommendation differs.}
 \end{subfigure}
-\caption{Route-level behaviour with the model, no minimum-cooling rule. Left: mean cooling
+\caption{Route-level behaviour with the model, fixed scales, no minimum-cooling rule. Left: mean cooling
 against mean detour for four weightings, each at detour caps of $1.1$--$1.5\times$ and
 without a cap (annotated). Right: shortest (dashed) versus recommended (solid) path at the
 default weights for two pairs: one \SI{1.1}{\celsius} cooler at no extra length, and the
@@ -1421,7 +1438,7 @@ waypoint. Without a limit, choices like the second are exactly what a weight has
 
 \paragraph{Comparison with Cool Routes.}
 Cool Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}. Our
-unfiltered rate is now similar (\SIrange{63}{75}{\percent}) but not comparable: it is bought
+unfiltered rate is now similar (\SIrange{66}{88}{\percent}) but not comparable: it is bought
 with a \SI{20}{\percent} mean detour on \SI{70}{\metre} surface temperature, whereas Cool
 Routes reroutes within a dense campus graph on \SI{1}{\metre} mean radiant temperature, where
 a shaded sidewalk one block over is visible. The fair comparison is the observed-surface
