@@ -82,8 +82,12 @@ def test_router_rejects_features_it_cannot_compute(cfg):
     from shadewalk.recommend import Recommender
     lc = SimpleNamespace(samplers={"canopy_pct": None, "impervious_pct": None, "canopy_100m": None,
                                    "impervious_100m": None, "elevation_m": None})
-    with pytest.raises(ValueError, match="illum_cos"):
-        Recommender(cfg, (object(), ["lat", "lon", "illum_cos"], "dlst"), router=None, landcover=lc)
+    # group columns (terrain here) are computed at query time now ...
+    rec = Recommender(cfg, (object(), ["lat", "lon", "illum_cos"], "dlst"), router=None, landcover=lc)
+    assert rec.groups == ["terrain"] and rec.time_aware
+    # ... but a column no group or raster provides is still refused
+    with pytest.raises(ValueError, match="not_a_feature"):
+        Recommender(cfg, (object(), ["lat", "lon", "not_a_feature"], "dlst"), router=None, landcover=lc)
 
 
 def test_solar_keeps_rows_and_uses_no_label(cfg):

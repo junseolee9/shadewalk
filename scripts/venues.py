@@ -28,7 +28,7 @@ import pandas as pd
 from shadewalk import model as M
 from shadewalk.config import PROJECT_ROOT, load_config
 from shadewalk.landcover import LandCover
-from shadewalk.recommend import Recommender
+from shadewalk.recommend import Recommender, summer_dates
 from shadewalk.ecostress import find_granules
 from shadewalk.routing import FreeRouteClient, ORSClient, haversine
 from shadewalk.scoring import decide_with, scoring_settings
@@ -316,10 +316,17 @@ def main():
     ap.add_argument("--filtered", action="store_true",
                     help="apply the legacy filters (config scoring_filtered) and write "
                          "tables with a _filtered suffix")
+    ap.add_argument("--model", choices=["base", "v2"], default="base",
+                    help="v2 = the 20-feature model, averaged over cached summer dates; "
+                         "writes tables with a _v2 suffix and leaves venue_heat.csv alone")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     cfg = load_config(args.config)
+    dates = None
+    if args.model == "v2":
+        cfg["model"]["path"] = cfg["model"]["v2_path"]
+        dates = summer_dates(cfg, cfg["model"].get("v2_eval_date_step", 7))
     # More alternatives than the five used earlier: the review asked for a fuller option
     # set, and extra perpendicular offsets are the only knob that produces genuinely
     # different corridors rather than near-duplicates.
@@ -347,7 +354,8 @@ def main():
         venues = merge_manual_venues(venues, Path(args.manual_venues), cfg.bbox)
     lc = LandCover.from_config(cfg)
     heat = observed_heat(cfg, venues, lc)
-    heat.to_csv(tables / "venue_heat.csv", index=False)
+    if args.model == "base":  # observed only, so identical under any model
+        heat.to_csv(tables / "venue_heat.csv", index=False)
     log.info("\n%s", heat.to_string(index=False))
 
     rng = np.random.default_rng(cfg["preprocess"]["random_seed"])
@@ -396,9 +404,9 @@ def main():
                      args.min_trips_per_venue)
     log.info("%d trips (%s)", len(pairs), pairs["kind"].value_counts().to_dict())
 
-    rec = Recommender(cfg, M.load(cfg), router, lc)
+    rec = Recommender(cfg, M.load(cfg), router, lc, dates=dates)
     sc = scoring_settings(cfg, args.filtered)
-    sfx = "_filtered" if args.filtered else ""
+    sfx = ("_filtered" if args.filtered else "") + ("_v2" if args.model == "v2" else "")
     rows, ranked, failed = [], [], 0
     for _, p in pairs.iterrows():
         try:
