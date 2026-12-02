@@ -79,6 +79,11 @@ preprocess:
 model:
   path: models/rf_lst.joblib
   metrics_path: models/metrics.json
+  # 20-feature model (base + buildings + weather interactions + terrain), from
+  # `scripts.train --groups base buildings airtemp_x terrain --v2`. Routing uses it with
+  # --model v2; it needs a date as well as an hour (see shadewalk.recommend.summer_dates).
+  v2_path: models/rf_v2.joblib
+  v2_eval_date_step: 7        # evaluations average each trip over every 7th cached summer day
   target: dlst                # "lst" = absolute degC, "dlst" = within-scene anomaly
   eval_split: spatial_temporal  # random | spatial | temporal | spatial_temporal
   n_folds: 3

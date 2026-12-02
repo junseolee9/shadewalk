@@ -30,9 +30,13 @@ def main():
     ap.add_argument("--start", required=True)
     ap.add_argument("--end", required=True)
     ap.add_argument("--config", default=None)
+    ap.add_argument("--model", choices=["base", "v2"], default="base",
+                    help="v2 = the 20-feature model (buildings, weather, terrain)")
     args = ap.parse_args()
 
     cfg = load_config(args.config)
+    if args.model == "v2":
+        cfg["model"]["path"] = cfg["model"]["v2_path"]
     router = ORSClient(cfg)
     lc = LandCover.from_config(cfg)
     try:

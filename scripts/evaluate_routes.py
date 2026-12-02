@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from shadewalk import model  # noqa: E402
 from shadewalk.config import load_config  # noqa: E402
 from shadewalk.landcover import LandCover  # noqa: E402
-from shadewalk.recommend import Recommender  # noqa: E402
+from shadewalk.recommend import Recommender, summer_dates  # noqa: E402
 from shadewalk.routing import FreeRouteClient, ORSClient, Route, haversine  # noqa: E402
 from shadewalk.scoring import decide_with, scoring_settings  # noqa: E402
 
@@ -288,6 +288,9 @@ def main():
     ap.add_argument("--per-trip", action="store_true",
                     help="score with the earlier per-trip min-max normalisation instead of the "
                          "fixed scales, writing tables with a _pertrip suffix")
+    ap.add_argument("--model", choices=["base", "v2"], default="base",
+                    help="v2 = the 20-feature model (buildings, weather, terrain), scored on a "
+                         "typical summer day; writes tables with a _v2 suffix")
     args = ap.parse_args()
     if args.uniform and args.cross:
         ap.error("--uniform and --cross are different sampling designs; pick one")
@@ -308,7 +311,8 @@ def main():
     cache = cache / args.provider / mode
     cache.mkdir(parents=True, exist_ok=True)
     suffix = (("" if mode == "stratified" else f"_{mode}") + ("_filtered" if args.filtered else "")
-              + ("_pertrip" if args.per_trip and not args.filtered else ""))
+              + ("_pertrip" if args.per_trip and not args.filtered else "")
+              + ("_v2" if args.model == "v2" else ""))
     # an offline run never calls the API, so it must not demand a key
     key = "offline-no-calls" if args.offline else None
     router = (ORSClient(cfg, api_key=key) if args.provider == "ors"
@@ -335,7 +339,13 @@ def main():
                        "Re-run the same command once the quota resets.")
             return
     lc = LandCover.from_config(cfg)
-    rec = Recommender(cfg, model.load(cfg), router, lc)
+    dates = None
+    if args.model == "v2":
+        cfg["model"]["path"] = cfg["model"]["v2_path"]
+        dates = summer_dates(cfg, cfg["model"].get("v2_eval_date_step", 7))
+        log.info("Model v2: %s, each trip averaged over %d summer days (%s ... %s)",
+                 cfg["model"]["path"], len(dates), dates[0], dates[-1])
+    rec = Recommender(cfg, model.load(cfg), router, lc, dates=dates)
     sc = scoring_settings(cfg, args.filtered)
     if args.per_trip:
         sc["normalization"] = "per_trip"

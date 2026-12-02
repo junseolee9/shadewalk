@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -73,11 +74,19 @@ def overpass_utc(granule: pd.Series) -> pd.Series:
     return pd.to_datetime(ts, format="%Y%m%dT%H%M%S", utc=True)
 
 
+def point_time_utc(df: pd.DataFrame) -> pd.Series:
+    """The UTC time each row describes: a `time_utc` column when present (routing: a point
+    on a route at the hour being scored), else the overpass from the granule name (training)."""
+    if "time_utc" in df.columns:
+        return pd.Series(pd.to_datetime(df["time_utc"], utc=True), index=df.index)
+    return overpass_utc(df["granule"])
+
+
 # ------------------------------------------------------------------------- solar
 
 def solar(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     import pvlib
-    t = pd.DatetimeIndex(overpass_utc(df["granule"]))
+    t = pd.DatetimeIndex(point_time_utc(df))
     sp = pvlib.solarposition.spa_python(t, df["lat"].to_numpy(), df["lon"].to_numpy())
     return pd.DataFrame({"solar_elevation_deg": sp["elevation"].to_numpy(),
                          "solar_azimuth_deg": sp["azimuth"].to_numpy()}, index=df.index)
@@ -98,8 +107,15 @@ def _load_openmeteo(cfg: Config):
 
     The grid is keyed by the node we *asked* for, from the file name; Open-Meteo snaps each
     request to its nearest ERA5 cell, and the requested nodes sit on that 0.25 deg grid.
+    Read once per cache folder: the router calls this for every route it scores.
     """
     cache = cfg.path("features", "sources", "openmeteo_cache")
+    return _load_openmeteo_dir(str(cache))
+
+
+@lru_cache(maxsize=4)
+def _load_openmeteo_dir(cache_dir: str):
+    cache = Path(cache_dir)
     files = sorted(cache.glob("*.json"))
     if not files:
         raise FileNotFoundError(f"No Open-Meteo cache in {cache}. Run: python -m scripts.fetch_layers openmeteo")
@@ -135,10 +151,16 @@ def airtemp(df: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     lats, lons, times, cube = _load_openmeteo(cfg)
     tz = cfg["timezone"]
     out = pd.DataFrame(index=df.index, columns=GROUP_COLUMNS["airtemp"], dtype=float)
-    t_all = overpass_utc(df["granule"])
+    t_all = point_time_utc(df)
     hours = (times - times[0]) / pd.Timedelta(hours=1)
     local_day = times.tz_convert(tz).normalize()
+    routing = "time_utc" in df.columns
     for t, idx in df.groupby(t_all).groups.items():
+        if routing and not times[0] <= t <= times[-1]:
+            # interpolating outside the cached hours would extrapolate the edge values
+            # (training rows keep the original behaviour, so published features reproduce)
+            raise ValueError(f"No cached weather for {t} (cache covers {times[0]} to {times[-1]}). "
+                             f"Score on a covered date, or fetch the period with scripts.fetch_layers.")
         th = (t - times[0]) / pd.Timedelta(hours=1)
         k = int(np.clip(np.searchsorted(hours, th) - 1, 0, len(hours) - 2))
         w = (th - hours[k]) / (hours[k + 1] - hours[k])
@@ -332,7 +354,7 @@ def terrain(df, cfg):
     if not all(f.exists() for f in files) or min(f.stat().st_mtime for f in files) < dem.stat().st_mtime:
         build_terrain_rasters(cfg)
     st = _sample_rasters(df, {k: d / f"{k}.tif" for k in TERRAIN_STATIC})
-    t = pd.DatetimeIndex(overpass_utc(df["granule"]))
+    t = pd.DatetimeIndex(point_time_utc(df))
     sp = pvlib.solarposition.spa_python(t, df["lat"].to_numpy(), df["lon"].to_numpy())
     z = np.radians(sp["apparent_zenith"].to_numpy())
     az = np.radians(sp["azimuth"].to_numpy())
