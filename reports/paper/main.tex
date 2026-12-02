@@ -61,9 +61,10 @@ that cooling. An earlier reroute rate of \SI{1.7}{\percent} was an artefact of a
 and a \SI{1}{\celsius} threshold; with fixed-scale normalisation each weight instead becomes
 an explicit price of detour per degree of cooling. Replacing the model with the
 observed scene shows that the ranking itself transfers from pixels to paths: over
-\num{1139} pair--scene comparisons the model and the satellite agree on \SI{71.3}{\percent}
-of candidate pairs, and the model's choice captures \SI{69.5}{\percent} of the cooling the
-satellite says was available, for \SI{1.2}{\percent} extra walking. We built and tested a
+\num{1103} pair--scene comparisons, each scored by a model that never saw that date, the
+model and the satellite agree on \SI{68.6}{\percent} of candidate pairs, and the model's
+choice captures \SI{63.1}{\percent} of the cooling the satellite says was available, for
+\SI{0.4}{\percent} extra walking. We built and tested a
 building-shadow feature of our own to probe that gap directly; it made the temperature
 model slightly worse, not better, which we read as evidence about what \SI{70}{\metre}
 satellite temperature can resolve rather than about whether Los Angeles has shade to offer.
@@ -1139,49 +1140,69 @@ within-scene anomalies. A candidate needs \SI{60}{\percent} of its samples to fa
 pixels to be included. That yields \textbf{\num{1139} pair--scene comparisons} over 61 pairs
 and 42 scenes, with 4.45 candidates each.
 
+The shipped model was trained on all 18 dates, so scoring it against these scenes would
+test it on dates it has already seen, and Section~\ref{sec:splits} shows that dates are
+exactly where this data leaks. The headline numbers therefore come from refitting the model
+once per date with that date held out, and scoring each scene only with the model that did
+not see it (the protocol of Section~\ref{sec:perdate}). Dates carrying fewer than \num{20}
+pair--scenes are set aside, which keeps \num{1103} comparisons over 13 dates. The shipped
+model's scores on the same scenes are listed below them for reference; they run 3--4 points
+higher, which is the size of the leak.
+
 \begin{table}[H]
 \centering
-\caption{Model-ranked against satellite-ranked routes
-(\texttt{observed\_vs\_predicted\_summary.csv}). ``Top-1'' is how often both pick the same
-coolest candidate; ``pairwise'' is agreement over all candidate pairs; ``captured'' is the
-observed cooling of the model's pick as a share of the observed cooling the best candidate
-actually offered.}
+\caption{Model-ranked against satellite-ranked routes. Upper block: each scene scored by a
+model refitted without its date (\texttt{per\_date\_benchmark\_rows.csv}, static baseline,
+dates with at least 20 pair--scenes). Lower block: the shipped model, which was trained on
+every date, on the same June--August scenes (earlier run of \texttt{observed\_vs\_predicted}
+with \texttt{--months 6 7 8 --modes stratified cross}); in-sample in time, shown for
+reference only. ``Top-1'' is how often both pick the same coolest candidate;
+``pairwise'' is agreement over all candidate pairs; ``captured'' is the observed cooling of
+the model's pick as a share of the observed cooling the best candidate actually offered.}
 \label{tab:obsvspred}
 \small
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{lrrrrr}
 \toprule
-Pair sample & Pair--scenes & Median $r$ & Top-1 (\%) & Pairwise (\%) &
+Pair sample & Pair--scenes & Top-1 (\%) & Pairwise (\%) &
 Length diff.\ (\%) & Captured (\%) \\
 \midrule
-Within-stratum & 862 & 0.782 & 49.8 & 70.0 & $+0.93$ & 66.7 \\
-Cross-stratum  & 277 & 0.889 & 52.0 & 75.5 & $+1.87$ & 77.7 \\
+\multicolumn{6}{l}{\emph{Date held out of training}} \\
+Within-stratum & 830 & 47.0 & 67.6 & $+0.34$ & 60.9 \\
+Cross-stratum  & 273 & 44.0 & 71.9 & $+0.70$ & 69.2 \\
+All            & \num{1103} & \textbf{46.2} & \textbf{68.6} & $+0.43$ & \textbf{63.1} \\
 \midrule
-All            & \num{1139} & 0.820 & 50.3 & 71.3 & $+1.16$ & 69.5 \\
+\multicolumn{6}{l}{\emph{Shipped model, trained on all dates (optimistic)}} \\
+Within-stratum & 862 & 49.8 & 70.0 & $+0.93$ & 66.7 \\
+Cross-stratum  & 277 & 52.0 & 75.5 & $+1.87$ & 77.7 \\
+All            & \num{1139} & 50.3 & 71.3 & $+1.16$ & 69.5 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Three things follow (Figure~\ref{fig:obsvspred}). First, the agreement is real but far from
-perfect: the median per-scene correlation between predicted and observed route means is
-$0.82$, positive in \SI{77.5}{\percent} of pair--scenes and above $0.5$ in
-\SI{64.7}{\percent}, with a long tail of scenes where it is negative --- the same thermally
-flat scenes that defeat $R^2$ in Section~\ref{sec:robust-results}. Second, the ordering
-metric transfers almost exactly from pixels to routes: \SI{71.3}{\percent} pairwise
-agreement here against the \SI{72.7}{\percent} pixel-level pairwise accuracy of
-Section~\ref{sec:robust-results}, which is the strongest evidence we have that the pixel
-metric was measuring the right thing. Third, and most useful for the application, picking
-the model's route rather than the satellite's costs little: the model's choice captures
-\SI{69.5}{\percent} of the observed cooling that the best candidate offered
-(\SI{0.40}{\celsius} of \SI{0.58}{\celsius}) for a mean length difference of
-\SI{1.2}{\percent}, and in half of all pair--scenes the two choose the identical route.
-Top-1 agreement falls from \SI{58.6}{\percent} with two candidates to \SI{47.5}{\percent}
-with five, but the chance rate falls faster (\SI{50}{\percent} to \SI{20}{\percent}), so the
-margin over chance widens as the choice gets harder.
+Three things follow. First, the agreement is real but far from perfect. With the date held
+out, the model and the satellite pick the same coolest route in \SI{46.2}{\percent} of
+pair--scenes, against a chance rate of about \SI{23}{\percent} for these candidate sets. The
+per-scene correlation between predicted and observed route means (shipped model) has a
+median of $0.82$ ($0.78$ in the June--July run of Figure~\ref{fig:obsvspred}, which adds the
+venue trips) but a long tail of scenes where it is negative --- the same thermally flat scenes that defeat $R^2$ in
+Section~\ref{sec:robust-results}. Second, the ordering metric largely transfers from pixels
+to routes: \SI{68.6}{\percent} pairwise agreement here against the \SI{72.7}{\percent}
+pixel-level pairwise accuracy of Section~\ref{sec:robust-results}, both measured on dates the
+model did not see. Third, and most useful for the application, picking the model's route
+rather than the satellite's costs little: the model's choice captures \SI{63.1}{\percent} of
+the observed cooling that the best candidate offered (\SI{0.37}{\celsius} of
+\SI{0.58}{\celsius}) for a mean length difference of \SI{0.4}{\percent}. Top-1 agreement falls
+from \SI{55.6}{\percent} with two candidates to \SI{45.7}{\percent} with five, but the chance
+rate falls faster (\SI{50}{\percent} to \SI{20}{\percent}), so the margin over chance widens
+as the choice gets harder.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{observed_vs_predicted.png}
-\caption{Predicted versus observed route rankings over \num{1139} pair--scene comparisons.
+\caption{Predicted versus observed route rankings over \num{2146} pair--scene comparisons
+(June--July scenes; stratified, cross-stratum and Olympic-venue trips), scored with the
+shipped model, which was trained on all dates, so slightly optimistic; the held-out scores
+are in Table~\ref{tab:obsvspred}.
 (a) distribution of the per-scene correlation across candidates; (b) observed cooling
 captured by the model's choice against the observed cooling available, the dashed line
 being a perfect choice; (c) agreement against the chance rate as the candidate set grows.}
@@ -1216,12 +1237,12 @@ unsettled: \SI{1.05}{\celsius} on average with a between-date standard deviation
 \paragraph{Scoring per date, with the date held out.}
 We then re-ran the route benchmark of Section~\ref{sec:obsvspred} scene by scene, refitting
 the model for each held-out date so that no scene is ever scored by a model that saw its
-date in training --- stricter than the shipped-model numbers quoted earlier, which were
-trained on all dates. Dates carrying fewer than \num{20} pair--scenes are reported
+date in training; this is the protocol behind the headline rows of
+Table~\ref{tab:obsvspred}. Dates carrying fewer than \num{20} pair--scenes are reported
 separately; that keeps 13 of 17 dates and \num{1103} of \num{1139} comparisons
 (\SI{96.8}{\percent}). Under this protocol the static model scores \SI{46.2}{\percent}
 top-1 and \SI{68.6}{\percent} pairwise, so the real headroom to the ceiling is \num{23}
-points, not the \num{19} the pooled number suggested.
+points, not the \num{19} the shipped model's in-sample score would suggest.
 
 The per-date spread is the part the pooled average was hiding
 (Figure~\ref{fig:perdate}a). Top-1 agreement runs from \SI{18.5}{\percent} on 27 June to
@@ -1641,7 +1662,7 @@ systems \citep{buo2026coolroutes}. This is our highest-priority experiment.
 \paragraph{Decisive: validation against what a pedestrian feels.}
 Sections~\ref{sec:robust-results} and~\ref{sec:obsvspred} validate the model against the
 \emph{satellite} --- it predicts ECOSTRESS anomalies on unseen scenes, and ranks whole
-routes the way the observed scene does \SI{71.3}{\percent} of the time. That closes the
+routes the way the observed scene does \SI{68.6}{\percent} of the time on dates it never saw. That closes the
 model-versus-data half of the question and leaves the other half untouched: ECOSTRESS
 measures ground temperature, not the air a person walks through, and certainly not thermal
 comfort. The next step is the same comparison with the satellite replaced by weather-station
