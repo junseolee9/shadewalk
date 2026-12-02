@@ -1,18 +1,22 @@
 venue,canopy_100m,impervious_100m,n_scenes,obs_dlst_c,obs_dlst_sd,obs_lst_c
-Sepulveda Basin Recreation Area Los Angeles,2.12,59.71,9,5.175,1.605,43.44
-Rose Bowl Pasadena,3.1,51.02,9,3.788,2.116,42.053
-Dodger Stadium Los Angeles,3.27,65.49,9,2.922,1.539,41.187
-Exposition Park Los Angeles,0.2,69.86,10,0.918,5.472,36.559
-Galen Center Los Angeles,0.61,83.06,10,-0.208,3.349,35.432
-Los Angeles Convention Center,0.0,89.37,9,-0.218,4.425,38.047
-Kia Forum Inglewood,0.0,89.43,10,-0.665,4.891,34.975
-Crypto.com Arena Los Angeles,0.0,90.9,9,-1.102,4.52,37.163
-BMO Stadium Los Angeles,2.37,76.51,9,-1.181,4.605,37.084
-Los Angeles Memorial Coliseum,1.35,57.59,10,-1.531,4.203,34.109
-Intuit Dome Inglewood,0.0,72.37,10,-1.928,4.762,33.712
-SoFi Stadium Inglewood,0.04,73.12,10,-4.298,4.529,31.343
-Pauley Pavilion Los Angeles,3.24,69.43,8,-5.072,7.228,33.905
-Venice Beach Los Angeles,0.0,50.43,9,-5.815,5.065,30.167
-Santa Monica Beach,0.24,17.37,9,-6.7,5.907,29.282
-Drake Stadium UCLA Los Angeles,9.96,40.0,8,-6.965,5.512,32.012
-Riviera Country Club Pacific Palisades,5.12,8.69,9,-8.596,4.02,27.386
+Sepulveda Basin Recreation Area Los Angeles,1.04,60.59,9,5.086,1.624,43.35
+Fairplex Pomona,0.04,31.65,9,5.067,1.465,44.03
+Rose Bowl Pasadena,1.47,35.49,9,3.788,2.116,42.053
+Dodger Stadium Los Angeles,4.02,72.9,9,3.438,1.401,41.703
+Santa Anita Park,3.33,75.31,18,3.285,1.794,41.899
+Exposition Park Los Angeles,0.24,78.35,10,0.926,5.481,36.566
+Universal Studios Lot,9.53,63.02,10,0.077,2.351,35.717
+Peacock Theater Los Angeles,0.0,92.04,9,-0.214,4.165,38.051
+Los Angeles Convention Center,0.0,91.71,9,-0.218,4.425,38.047
+Galen Center Los Angeles,0.0,89.73,10,-0.241,3.552,35.399
+BMO Stadium Los Angeles,0.49,67.33,9,-0.675,4.798,37.589
+Los Angeles Memorial Coliseum,0.53,79.53,10,-0.675,4.398,34.965
+Crypto.com Arena Los Angeles,0.0,90.49,9,-0.851,4.325,37.414
+Kia Forum Inglewood,0.0,82.63,10,-0.923,4.773,34.717
+Intuit Dome Inglewood,0.0,73.29,10,-1.89,4.839,33.751
+SoFi Stadium Inglewood,1.04,75.14,10,-3.543,4.482,32.097
+Pauley Pavilion Los Angeles,3.0,70.29,8,-5.198,7.161,33.779
+Venice Beach Los Angeles,0.0,50.12,9,-5.814,5.064,30.167
+Santa Monica Beach,0.14,27.41,9,-6.7,5.907,29.282
+Drake Stadium UCLA Los Angeles,5.02,60.8,8,-7.331,4.973,31.645
+Riviera Country Club Pacific Palisades,9.16,33.55,8,-8.052,3.021,30.924
