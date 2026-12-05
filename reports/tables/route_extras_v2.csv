@@ -1,0 +1,52 @@
+sample,check,quantity,value,lo,hi,note
+all,bootstrap 95% CI (trips),rerouted_pct,72.083,63.323,80.417,
+all,bootstrap 95% CI (trips),all_extra_walk_pct,21.675,14.805,30.077,
+all,bootstrap 95% CI (trips),all_cooling_c,0.391,0.265,0.532,
+all,bootstrap 95% CI (trips),rerouted_extra_walk_pct,30.069,21.461,39.742,
+all,bootstrap 95% CI (trips),rerouted_cooling_c,0.542,0.39,0.722,
+all,bootstrap 95% CI (trips),coolest_is_shortest_pct,15.417,8.75,22.917,
+all,bootstrap 95% CI (trips),reroutes_lowering_dose_pct,2.89,0.0,7.559,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+all,bootstrap 95% CI (trips),reroute_dose_change_pct,27.741,19.838,36.56,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+all,scales at p75,rerouted_pct,76.667,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+all,scales at p75,rerouted_extra_walk_pct,31.264,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+all,scales at p75,rerouted_cooling_c,0.535,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+all,scales at p90,rerouted_pct,70.417,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+all,scales at p90,rerouted_extra_walk_pct,30.111,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+all,scales at p90,rerouted_cooling_c,0.546,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+all,scales at p95,rerouted_pct,71.25,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+all,scales at p95,rerouted_extra_walk_pct,30.255,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+all,scales at p95,rerouted_cooling_c,0.55,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+stratified,bootstrap 95% CI (trips),rerouted_pct,66.667,55.556,77.222,
+stratified,bootstrap 95% CI (trips),all_extra_walk_pct,20.707,12.608,31.167,
+stratified,bootstrap 95% CI (trips),all_cooling_c,0.326,0.197,0.466,
+stratified,bootstrap 95% CI (trips),rerouted_extra_walk_pct,31.06,20.122,45.418,
+stratified,bootstrap 95% CI (trips),rerouted_cooling_c,0.489,0.326,0.678,
+stratified,bootstrap 95% CI (trips),coolest_is_shortest_pct,18.889,10.556,26.681,
+stratified,bootstrap 95% CI (trips),reroutes_lowering_dose_pct,2.5,0.0,7.828,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+stratified,bootstrap 95% CI (trips),reroute_dose_change_pct,28.836,18.891,41.826,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+stratified,scales at p75,rerouted_pct,71.667,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+stratified,scales at p75,rerouted_extra_walk_pct,32.586,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+stratified,scales at p75,rerouted_cooling_c,0.486,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+stratified,scales at p90,rerouted_pct,64.444,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+stratified,scales at p90,rerouted_extra_walk_pct,31.154,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+stratified,scales at p90,rerouted_cooling_c,0.492,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+stratified,scales at p95,rerouted_pct,65.556,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+stratified,scales at p95,rerouted_extra_walk_pct,31.346,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+stratified,scales at p95,rerouted_cooling_c,0.498,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+cross,bootstrap 95% CI (trips),rerouted_pct,88.333,73.333,100.0,
+cross,bootstrap 95% CI (trips),all_extra_walk_pct,24.58,13.3,39.529,
+cross,bootstrap 95% CI (trips),all_cooling_c,0.587,0.294,0.926,
+cross,bootstrap 95% CI (trips),rerouted_extra_walk_pct,27.826,15.544,43.245,
+cross,bootstrap 95% CI (trips),rerouted_cooling_c,0.664,0.363,1.023,
+cross,bootstrap 95% CI (trips),coolest_is_shortest_pct,5.0,0.0,15.0,
+cross,bootstrap 95% CI (trips),reroutes_lowering_dose_pct,3.774,0.0,11.544,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+cross,bootstrap 95% CI (trips),reroute_dose_change_pct,25.263,13.863,39.609,"dose = length x (T0 + anomaly), T0 = 35.8 C (median June-July scene mean)"
+cross,scales at p75,rerouted_pct,91.667,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+cross,scales at p75,rerouted_extra_walk_pct,28.162,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+cross,scales at p75,rerouted_cooling_c,0.651,,,"heat 0.62 C, shade 2.96 pts, detour 68 %"
+cross,scales at p90,rerouted_pct,88.333,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+cross,scales at p90,rerouted_extra_walk_pct,27.826,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+cross,scales at p90,rerouted_cooling_c,0.664,,,"heat 1.38 C, shade 4.64 pts, detour 103 %"
+cross,scales at p95,rerouted_pct,88.333,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+cross,scales at p95,rerouted_extra_walk_pct,27.826,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
+cross,scales at p95,rerouted_cooling_c,0.664,,,"heat 1.76 C, shade 6.89 pts, detour 140 %"
