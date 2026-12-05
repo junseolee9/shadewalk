@@ -1,0 +1,5 @@
+,pair_scenes,pairs,scenes,mean_candidates,median_corr_pearson,median_corr_spearman,top1_agreement_pct,chance_top1_pct,near_agreement_pct,mean_pick_obs_rank,mean_pick_overlap,pairwise_acc_pct,mean_len_diff_pct,median_len_diff_pct,obs_cooling_captured_c,obs_cooling_available_c,obs_gain_vs_shortest_model_c,obs_gain_vs_shortest_best_c,pooled_routes,pooled_pearson,pooled_spearman,within_trip_pearson,mean_abs_error_c
+cross,218.0,20.0,19.0,4.5,0.9,0.8,52.3,22.6,78.9,1.83,0.771,75.5,5.76,0.0,0.53,0.68,0.593,0.742,982.0,0.562,0.672,0.81,1.853
+stratified,673.0,60.0,31.0,4.43,0.72,0.7,46.8,23.6,73.4,2.03,0.718,68.8,-0.55,0.0,0.399,0.619,0.432,0.652,2982.0,0.611,0.701,0.626,2.121
+venues,1255.0,134.0,20.0,7.31,0.678,0.571,39.7,14.3,67.3,2.85,0.597,65.9,0.91,0.0,0.395,0.774,0.391,0.771,9174.0,0.597,0.664,0.378,2.62
+all,2146.0,214.0,31.0,6.12,0.722,0.6,43.2,18.1,70.4,2.49,0.652,67.8,0.95,0.0,0.41,0.716,0.424,0.731,13138.0,0.61,0.683,0.488,2.449
