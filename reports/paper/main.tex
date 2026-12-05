@@ -61,10 +61,11 @@ that cooling. An earlier reroute rate of \SI{1.7}{\percent} was an artefact of a
 and a \SI{1}{\celsius} threshold; with fixed-scale normalisation each weight instead becomes
 an explicit price of detour per degree of cooling. Replacing the model with the
 observed scene shows that the ranking itself transfers from pixels to paths: over
-\num{1103} pair--scene comparisons, each scored by a model that never saw that date, the
-model and the satellite agree on \SI{68.6}{\percent} of candidate pairs, and the model's
-choice captures \SI{63.1}{\percent} of the cooling the satellite says was available, for
-\SI{0.4}{\percent} extra walking. We built and tested a
+\num{2146} pair--scene comparisons, each scored by the 20-feature model refitted without
+that date, the model picks the satellite's coolest candidate \SI{43.2}{\percent} of the time
+(chance \SI{18.1}{\percent}), agrees on \SI{67.8}{\percent} of candidate pairs, and its choice
+captures \SI{57}{\percent} of the cooling the satellite says was available, for
+\SI{1}{\percent} extra walking. We built and tested a
 building-shadow feature of our own to probe that gap directly; it made the temperature
 model slightly worse, not better, which we read as evidence about what \SI{70}{\metre}
 satellite temperature can resolve rather than about whether Los Angeles has shade to offer.
@@ -991,7 +992,9 @@ zero, meaning removal helps. Right: pairwise accuracy over 62 held-out scenes ag
 Reporting one weighted score per trip answers ``which route does the system return'' and
 hides ``what was the system choosing between''. Figure~\ref{fig:multiobjective} shows the
 latter for all \num{240} trip--hours of the stratified and cross-stratum samples
-(\num{1086} scored ORS candidates, predicted temperature), with no candidate filtered out.
+(\num{1086} scored ORS candidates, temperature predicted by the 20-feature model of
+Section~\ref{sec:ablation}, each trip averaged over a typical set of summer days),
+with no candidate filtered out.
 
 \begin{figure}[H]
 \centering
@@ -1007,15 +1010,15 @@ recommendation moved, as a radial plot of the four criteria.}
 \end{figure}
 
 Three facts are visible here that one score does not expose. First, the choice is genuinely
-multi-objective but not wide open: \textbf{2.90 of 4.53 candidates per trip are
+multi-objective but not wide open: \textbf{2.91 of 4.53 candidates per trip are
 Pareto-optimal} over temperature, distance and canopy, so over a third of the pool is
 dominated outright and the rest trades one criterion against another. Second, the cooling
-lives in the long candidates: of the \num{43} candidates predicted to be at least
-\SI{1}{\celsius} cooler than the shortest route, \num{35} are more than \SI{30}{\percent}
+lives in the long candidates: of the \num{49} candidates predicted to be at least
+\SI{1}{\celsius} cooler than the shortest route, \num{37} are more than \SI{30}{\percent}
 longer, and \SI{28.2}{\percent} of all candidates (present in \SI{66.2}{\percent} of trips)
 lie beyond that line. The old cap removed exactly the part of panel (a) where the tradeoff
 is. Third, with every candidate eligible the coolest one is the shortest route in only
-\SI{12.1}{\percent} of trips, so for most trips cooler and shorter \emph{are} in conflict
+\SI{15.4}{\percent} of trips, so for most trips cooler and shorter \emph{are} in conflict
 and the weights have a real decision to make --- unlike under the cap, where that share was
 \SI{42.9}{\percent}.
 
@@ -1144,16 +1147,26 @@ The shipped model was trained on all 18 dates, so scoring it against these scene
 test it on dates it has already seen, and Section~\ref{sec:splits} shows that dates are
 exactly where this data leaks. The headline numbers therefore come from refitting the model
 once per date with that date held out, and scoring each scene only with the model that did
-not see it (the protocol of Section~\ref{sec:perdate}). Dates carrying fewer than \num{20}
-pair--scenes are set aside, which keeps \num{1103} comparisons over 13 dates. The shipped
-model's scores on the same scenes are listed below them for reference; they run 3--4 points
-higher, which is the size of the leak.
+not see it (the protocol of Section~\ref{sec:perdate}). We do this for the model the router
+uses, the 20-feature forest: for each of the 12 June--July dates it is refitted on every
+training row from the other dates, and each scene is scored with that date's own weather and
+sun position (\texttt{observed\_vs\_predicted --model v2 --holdout-date}). This covers all
+\num{2146} pair--scenes, including the Olympic-venue trips. The 6-feature model is listed
+below it under the same protocol (\texttt{per\_date\_benchmark\_rows.csv}; dates with fewer
+than \num{20} pair--scenes set aside, \num{1103} comparisons over 13 dates), and its shipped,
+in-sample scores below that for reference; they run 3--4 points higher, which is the size of
+the leak. The 20-feature model shows the same leak: in-sample it picks the satellite's
+coolest candidate in \SI{46}{\percent} of the same \num{2146} pair--scenes, held out in
+\SI{43.2}{\percent}.
 
 \begin{table}[H]
 \centering
-\caption{Model-ranked against satellite-ranked routes. Upper block: each scene scored by a
-model refitted without its date (\texttt{per\_date\_benchmark\_rows.csv}, static baseline,
-dates with at least 20 pair--scenes). Lower block: the shipped model, which was trained on
+\caption{Model-ranked against satellite-ranked routes. Upper block: the 20-feature model,
+refitted without each scene's date, June--July scenes, all three trip samples
+(\texttt{observed\_vs\_predicted\_summary\_v2\_heldout.csv}; chance top-1 in brackets).
+Middle block: the 6-feature model refitted without each date
+(\texttt{per\_date\_benchmark\_rows.csv}, static baseline, dates with at least 20
+pair--scenes). Lower block: the shipped 6-feature model, which was trained on
 every date, on the same June--August scenes (earlier run of \texttt{observed\_vs\_predicted}
 with \texttt{--months 6 7 8 --modes stratified cross}); in-sample in time, shown for
 reference only. ``Top-1'' is how often both pick the same coolest candidate;
@@ -1166,10 +1179,16 @@ the model's pick as a share of the observed cooling the best candidate actually 
 Pair sample & Pair--scenes & Top-1 (\%) & Pairwise (\%) &
 Length diff.\ (\%) & Captured (\%) \\
 \midrule
-\multicolumn{6}{l}{\emph{Date held out of training}} \\
+\multicolumn{6}{l}{\emph{20-feature model, date held out of training}} \\
+Within-stratum & 673 & 46.8 (23.6) & 68.8 & $-0.55$ & 64.5 \\
+Cross-stratum  & 218 & 52.3 (22.6) & 75.5 & $+5.76$ & 77.9 \\
+Olympic venues & \num{1255} & 39.7 (14.3) & 65.9 & $+0.91$ & 51.0 \\
+All            & \num{2146} & \textbf{43.2} (18.1) & \textbf{67.8} & $+0.95$ & \textbf{57.3} \\
+\midrule
+\multicolumn{6}{l}{\emph{6-feature model, date held out of training}} \\
 Within-stratum & 830 & 47.0 & 67.6 & $+0.34$ & 60.9 \\
 Cross-stratum  & 273 & 44.0 & 71.9 & $+0.70$ & 69.2 \\
-All            & \num{1103} & \textbf{46.2} & \textbf{68.6} & $+0.43$ & \textbf{63.1} \\
+All            & \num{1103} & 46.2 & 68.6 & $+0.43$ & 63.1 \\
 \midrule
 \multicolumn{6}{l}{\emph{Shipped model, trained on all dates (optimistic)}} \\
 Within-stratum & 862 & 49.8 & 70.0 & $+0.93$ & 66.7 \\
@@ -1180,18 +1199,25 @@ All            & \num{1139} & 50.3 & 71.3 & $+1.16$ & 69.5 \\
 \end{table}
 
 Three things follow. First, the agreement is real but far from perfect. With the date held
-out, the model and the satellite pick the same coolest route in \SI{46.2}{\percent} of
-pair--scenes, against a chance rate of about \SI{23}{\percent} for these candidate sets. The
+out, the 20-feature model and the satellite pick the same coolest route in
+\SI{43.2}{\percent} of pair--scenes against a chance rate of \SI{18.1}{\percent}, and in
+\SI{46.8}{\percent} against \SI{23.6}{\percent} on the stratified trips alone; the 6-feature
+model scores \SI{46.2}{\percent} on its smaller set. The venue trips are the hardest
+(\SI{39.7}{\percent}, chance \SI{14.3}{\percent}) because they offer about seven candidates
+instead of four or five. The
 per-scene correlation between predicted and observed route means (shipped model) has a
 median of $0.82$ ($0.78$ in the June--July run of Figure~\ref{fig:obsvspred}, which adds the
 venue trips) but a long tail of scenes where it is negative --- the same thermally flat scenes that defeat $R^2$ in
 Section~\ref{sec:robust-results}. Second, the ordering metric largely transfers from pixels
-to routes: \SI{68.6}{\percent} pairwise agreement here against the \SI{72.7}{\percent}
+to routes: \SI{67.8}{\percent} pairwise agreement here (\SI{68.6}{\percent} for the
+6-feature model) against the \SI{72.7}{\percent}
 pixel-level pairwise accuracy of Section~\ref{sec:robust-results}, both measured on dates the
 model did not see. Third, and most useful for the application, picking the model's route
-rather than the satellite's costs little: the model's choice captures \SI{63.1}{\percent} of
-the observed cooling that the best candidate offered (\SI{0.37}{\celsius} of
-\SI{0.58}{\celsius}) for a mean length difference of \SI{0.4}{\percent}. Top-1 agreement falls
+rather than the satellite's costs little: the 20-feature model's choice captures
+\SI{57}{\percent} of the observed cooling that the best candidate offered
+(\SI{0.41}{\celsius} of \SI{0.72}{\celsius}) for a mean length difference of
+\SI{1.0}{\percent} (6-feature: \SI{63.1}{\percent}, \SI{0.37}{\celsius} of
+\SI{0.58}{\celsius}, on the stratified and cross-stratum trips only). Top-1 agreement falls
 from \SI{55.6}{\percent} with two candidates to \SI{45.7}{\percent} with five, but the chance
 rate falls faster (\SI{50}{\percent} to \SI{20}{\percent}), so the margin over chance widens
 as the choice gets harder.
@@ -1336,8 +1362,14 @@ is \textbf{180 + 60 pair--hour evaluations} with \numrange{2}{5} candidates each
 section scores candidates with the \emph{model}; Section~\ref{sec:coolest} scores them, and
 the coolest route found, on the observed scene.
 
-\paragraph{A note on the model.} The route evaluations were re-run with the shipped
-feature set retrained from the shared training table, whose canopy raster is a later NLCD
+\paragraph{A note on the model.} All numbers in this section use the 20-feature model
+(\texttt{rf\_v2}; \texttt{route\_*\_v2.csv}). Because its weather and sun-position features
+depend on the date, each candidate is scored on a typical summer day: the prediction at
+every point is averaged over every seventh cached summer day at the evaluation hour. On the
+same candidates it picks the same route as the 6-feature model in \SI{84}{\percent}
+(stratified) and \SI{94}{\percent} (cross-stratum) of pair--hours
+(\texttt{route\_model\_comparison.csv}). The filter comparison below was first run with the
+6-feature model retrained from the shared training table, whose canopy raster is a later NLCD
 release than the one behind the preliminary numbers. With the old filters re-applied, the
 retrained model reroutes \SI{0.6}{\percent} of stratified pair--hours where the original
 rerouted \SI{1.7}{\percent}; both sets of tables are kept (\texttt{route\_eval.csv} and
@@ -1346,42 +1378,46 @@ rerouted \SI{1.7}{\percent}; both sets of tables are kept (\texttt{route\_eval.c
 \paragraph{How much cooling is available at all?}
 Before asking what the scorer does, we ask what it \emph{could} do: the predicted cooling of
 the coolest candidate relative to the shortest route, over the whole candidate pool. For the
-stratified sample the median is \SI{0.18}{\celsius}, the 90th percentile
-\SI{1.14}{\celsius}, the maximum \SI{2.97}{\celsius}; \SI{11.7}{\percent} of pair--hours admit
-an alternative at least \SI{1}{\celsius} cooler, \SI{27.8}{\percent} admit
-\SI{0.5}{\celsius}, and \SI{44.4}{\percent} admit \SI{0.25}{\celsius}. The cross-stratum
-pairs offer more (median \SI{0.33}{\celsius}, \SI{18.3}{\percent} at \SI{1}{\celsius}), as a
+stratified sample the median is \SI{0.22}{\celsius}, the 90th percentile
+\SI{1.27}{\celsius}, the maximum \SI{2.90}{\celsius}; \SI{13.9}{\percent} of pair--hours admit
+an alternative at least \SI{1}{\celsius} cooler, \SI{28.3}{\percent} admit
+\SI{0.5}{\celsius}, and \SI{47.8}{\percent} admit \SI{0.25}{\celsius}. The cross-stratum
+pairs offer more (median \SI{0.36}{\celsius}, \SI{18.3}{\percent} at \SI{1}{\celsius}), as a
 trip that runs from paved to leafy blocks should.
 
 \paragraph{What the system recommends without filters.}
-With the default weights, fixed scales and no filters the system leaves the shortest route
-in \textbf{\SI{65.6}{\percent} of stratified and \SI{88.3}{\percent} of cross-stratum
-pair--hours}, for a mean predicted cooling of \SI{0.29}{\celsius} and \SI{0.58}{\celsius}
-and a mean detour of \SI{21.4}{\percent} and \SI{24.6}{\percent}
-(Table~\ref{tab:routes}). The earlier headline --- \SI{1.7}{\percent} rerouted --- was a
-property of the filters, not of the scorer: re-applying only the \SI{1}{\celsius} rule takes
-the rate to \SI{8.9}{\percent}, re-applying only the $1.3\times$ cap to \SI{52.2}{\percent},
-and both together to \SI{1.1}{\percent} (\SI{0.6}{\percent} with the old per-trip scaling).
+With the default weights, fixed scales and no filters the system moves off the shortest
+route in \textbf{\SI{66.7}{\percent} of stratified and \SI{88.3}{\percent} of cross-stratum
+pair--hours} (95\,\% trip-bootstrap intervals \SIrange{56}{77}{\percent} and
+\SIrange{73}{100}{\percent}). Averaged over all pair--hours, including those that keep the
+shortest route, that is a predicted cooling of \SI{0.33}{\celsius} and \SI{0.59}{\celsius}
+for a detour of \SI{20.7}{\percent} and \SI{24.6}{\percent} (Table~\ref{tab:routes}); the
+pair--hours that do move gain \SI{0.49}{\celsius} for \SI{31}{\percent} extra length
+(stratified) and \SI{0.66}{\celsius} for \SI{28}{\percent} (cross-stratum;
+\texttt{route\_extras\_v2.csv}). The earlier headline --- \SI{1.7}{\percent} rerouted ---
+was a property of the filters, not of the scorer: re-applying only the \SI{1}{\celsius} rule
+takes the rate to \SI{10.6}{\percent}, re-applying only the $1.3\times$ cap to
+\SI{55.0}{\percent}, and both together to \SI{2.8}{\percent}.
 
 The high rate is what the default weights ask for, and the fixed scales make that legible.
 At $(0.4, 0.3, 0.3)$ a detour is preferred if it cools by more than \SI{0.09}{\celsius} per
 \SI{10}{\percent} of extra length, and each percentage point of extra canopy counts as
 \SI{0.20}{\celsius}. That is a cheap price for distance: in the low-canopy stratum, where the
-available cooling is smallest, \SI{75.0}{\percent} of pair--hours still move, trading a
+available cooling is smallest, \SI{78.3}{\percent} of pair--hours still move, trading a
 median \SI{0.23}{\celsius} for \SI{13}{\percent} extra length, and a third of all changes
-(\SI{35.6}{\percent}) cool by less than \SI{0.1}{\celsius} and are bought mainly by canopy.
-Per-trip scaling gives almost the same rates (\SI{63.3}{\percent} and \SI{75.0}{\percent},
-\texttt{route\_eval\_pertrip.csv}) but hides why; with fixed scales the weight is a stated
+(\SI{32.5}{\percent}) cool by less than \SI{0.1}{\celsius} and are bought mainly by canopy.
+Per-trip scaling (6-feature model) gave similar rates (\SI{63.3}{\percent} and
+\SI{75.0}{\percent}, \texttt{route\_eval\_pertrip.csv}) but hides why; with fixed scales the weight is a stated
 exchange rate that a user or planner can choose, as Table~\ref{tab:coolweights} does on the
 observed surface. Two further cautions qualify the rate. The cooling is in the \emph{mean},
-not the peak: the hottest sampled point along the chosen route is only \SI{0.03}{\celsius}
+not the peak: the hottest sampled point along the chosen route is only \SI{0.01}{\celsius}
 cooler on average, so a detour typically dilutes exposure rather than avoiding the hottest
-block. And in \num{9} of \num{171} changed pair--hours the chosen route is predicted to be
+block. And in \num{14} of \num{173} changed pair--hours the chosen route is predicted to be
 \emph{warmer} than the shortest, traded for canopy.
 
 \begin{table}[H]
 \centering
-\caption{Route evaluation with the model, default weights $(0.4, 0.3, 0.3)$, fixed scales
+\caption{Route evaluation with the 20-feature model, default weights $(0.4, 0.3, 0.3)$, fixed scales
 (\SI{1.26}{\celsius}, \num{4.64} canopy points, $1.03\times$ extra length), no filters.
 ``Available'' is what the coolest candidate offered; ``Cooling'' is the reduction in
 \emph{mean} predicted temperature of the recommended route against the shortest, and
@@ -1397,28 +1433,28 @@ filters.}
 Canopy gain (pp) & Detour (\%) & Changed (\%) \\
 \midrule
 \multicolumn{7}{l}{\emph{Stratified sample, by time of day}} \\
-10:00 & 0.28 & 0.190 & 0.016 & $+1.74$ & 20.5 & 63.3 \\
-13:00 & 0.49 & 0.352 & 0.027 & $+1.70$ & 21.7 & 66.7 \\
-16:00 & 0.46 & 0.326 & 0.036 & $+1.76$ & 22.0 & 66.7 \\
+10:00 & 0.33 & 0.241 & 0.065 & $+1.71$ & 19.6 & 65.0 \\
+13:00 & 0.53 & 0.396 & $-0.005$ & $+1.60$ & 21.5 & 70.0 \\
+16:00 & 0.47 & 0.341 & $-0.020$ & $+1.66$ & 21.1 & 65.0 \\
 \midrule
 \multicolumn{7}{l}{\emph{By canopy stratum}} \\
-Low (1.3\%)   & 0.27 & 0.229 & 0.037 & $+1.08$ & 14.7 & 75.0 \\
-Mid (10.4\%)  & 0.38 & 0.304 & 0.063 & $+1.83$ & 24.5 & 70.0 \\
-High (23.3\%) & 0.57 & 0.334 & $-0.021$ & $+2.28$ & 25.1 & 51.7 \\
-Cross-stratum & 0.60 & 0.578 & 0.006 & $+2.13$ & 24.6 & 88.3 \\
+Low (1.3\%)   & 0.30 & 0.271 & 0.046 & $+1.08$ & 14.8 & 78.3 \\
+Mid (10.4\%)  & 0.41 & 0.357 & 0.056 & $+1.74$ & 26.5 & 70.0 \\
+High (23.3\%) & 0.61 & 0.349 & $-0.062$ & $+2.15$ & 20.8 & 51.7 \\
+Cross-stratum & 0.61 & 0.590 & 0.039 & $+2.16$ & 24.6 & 88.3 \\
 \midrule
 \multicolumn{7}{l}{\emph{Filters re-applied (min.\ cooling / detour cap), stratified}} \\
-none / none   & --- & 0.289 & --- & --- & 21.4 & 65.6 \\
-none / 1.3$\times$ & --- & 0.109 & --- & --- & 6.4 & 52.2 \\
-\SI{0.5}{\celsius} / none & --- & 0.230 & --- & --- & 14.5 & 21.1 \\
-\SI{1}{\celsius} / none & --- & 0.143 & --- & --- & 8.4 & 8.9 \\
-\SI{1}{\celsius} / 1.3$\times$ & --- & 0.013 & --- & --- & 0.0 & 1.1 \\
+none / none   & --- & 0.326 & --- & --- & 20.7 & 66.7 \\
+none / 1.3$\times$ & --- & 0.133 & --- & --- & 6.9 & 55.0 \\
+\SI{0.5}{\celsius} / none & --- & 0.264 & --- & --- & 14.3 & 22.8 \\
+\SI{1}{\celsius} / none & --- & 0.174 & --- & --- & 9.3 & 10.6 \\
+\SI{1}{\celsius} / 1.3$\times$ & --- & 0.032 & --- & --- & 0.1 & 2.8 \\
 \midrule
 \multicolumn{7}{l}{\emph{Weightings (heat / shade / distance), no filters, stratified}} \\
-distance-led (0.2/0.2/0.6) & --- & 0.152 & --- & --- & 7.0 & 39.4 \\
-heat-led (0.4/0.3/0.3) & --- & 0.289 & --- & --- & 21.4 & 65.6 \\
-shade-led (0.2/0.6/0.2) & --- & 0.278 & --- & --- & 24.6 & 73.3 \\
-heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
+distance-led (0.2/0.2/0.6) & --- & 0.189 & --- & --- & 7.1 & 38.3 \\
+heat-led (0.4/0.3/0.3) & --- & 0.326 & --- & --- & 20.7 & 66.7 \\
+shade-led (0.2/0.6/0.2) & --- & 0.300 & --- & --- & 24.5 & 73.9 \\
+heat-only (1/0/0) & --- & 0.441 & --- & --- & 46.3 & 81.1 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -1426,11 +1462,11 @@ heat-only (1/0/0) & --- & 0.408 & --- & --- & 48.6 & 87.2 \\
 \paragraph{The weights now decide.}
 Under the filters, every weighting rerouted the same \SI{1.7}{\percent} and the weight sweep
 was uninformative. Without them the weights span the whole range: a distance-led weighting
-reroutes \SI{39.4}{\percent} of pair--hours at a \SI{7.0}{\percent} mean detour, heat-only
-\SI{87.2}{\percent} at \SI{48.6}{\percent} (Table~\ref{tab:routes},
+reroutes \SI{38.3}{\percent} of pair--hours at a \SI{7.1}{\percent} mean detour, heat-only
+\SI{81.1}{\percent} at \SI{46.3}{\percent} (Table~\ref{tab:routes},
 Figure~\ref{fig:tradeoff}). Cooling grows from morning to the afternoon hours, as expected
 once solar load has accumulated, while the reroute rate barely moves with the hour
-(\SIrange{63}{67}{\percent}): the model predicts a different temperature level at 10:00 and
+(\SIrange{65}{70}{\percent}): the model predicts a different temperature level at 10:00 and
 16:00 but almost the same \emph{ordering} of candidates. What
 the predicted-temperature evaluation cannot say is how much of this cooling is real, and how
 much more a better candidate set would offer; Section~\ref{sec:coolest} answers both on the
@@ -1440,7 +1476,7 @@ observed scene.
 \centering
 \begin{subfigure}{0.46\textwidth}
   \centering
-  \includegraphics[width=\textwidth]{tradeoff.png}
+  \includegraphics[width=\textwidth]{tradeoff_v2.png}
   \caption{Cooling per unit of detour.}
   \label{fig:tradeoff}
 \end{subfigure}\hfill
@@ -1452,7 +1488,7 @@ observed scene.
 \caption{Route-level behaviour with the model, fixed scales, no minimum-cooling rule. Left: mean cooling
 against mean detour for four weightings, each at detour caps of $1.1$--$1.5\times$ and
 without a cap (annotated). Right: shortest (dashed) versus recommended (solid) path at the
-default weights for two pairs: one \SI{1.1}{\celsius} cooler at no extra length, and the
+default weights for two pairs (6-feature model): one \SI{1.1}{\celsius} cooler at no extra length, and the
 largest predicted cooling in the sample, \SI{3.0}{\celsius} for a route through park trails
 \SI{212}{\percent} longer than the shortest --- including a short out-and-back to an offset
 waypoint. Without a limit, choices like the second are exactly what a weight has to price.}
@@ -1460,12 +1496,34 @@ waypoint. Without a limit, choices like the second are exactly what a weight has
 
 \paragraph{Comparison with Cool Routes.}
 Cool Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}. Our
-unfiltered rate is now similar (\SIrange{66}{88}{\percent}) but not comparable: it is bought
+unfiltered rate is now similar (\SIrange{67}{88}{\percent}) but not comparable: it is bought
 with a \SI{20}{\percent} mean detour on \SI{70}{\metre} surface temperature, whereas Cool
 Routes reroutes within a dense campus graph on \SI{1}{\metre} mean radiant temperature, where
 a shaded sidewalk one block over is visible. The fair comparison is the observed-surface
 result of Section~\ref{sec:coolest}: within $1.3\times$, \SI{45.6}{\percent} of our trips
 have a route at least \SI{0.5}{\celsius} cooler.
+
+\paragraph{Average heat versus total exposure.}
+The score compares routes by their \emph{mean} temperature, which is the right quantity for
+``which streets are cooler'' but not for ``how much heat does the walk deliver'': a longer
+walk spends more time outside. Re-judging the default-weight picks by a heat dose, length
+times absolute surface temperature (the anomaly plus the median June--July scene mean,
+\SI{35.8}{\celsius}), reverses the picture. Only \SI{2.5}{\percent} of stratified and
+\SI{3.8}{\percent} of cross-stratum reroutes lower the dose; on average a reroute raises it by
+\SI{29}{\percent} and \SI{25}{\percent} (\texttt{route\_extras\_v2.csv}). A few tenths of a
+degree of cooling cannot offset \SIrange{25}{30}{\percent} more walking when the surface is
+already near \SI{36}{\celsius}. Mean temperature is therefore a proxy for comfort along the
+way, not for cumulative exposure; a dose-based objective would reroute almost never on
+\SI{70}{\metre} surface temperature, and is what a health-oriented version of the system
+should optimise.
+
+\paragraph{Sensitivity to the scales.}
+The fixed scales are 90th percentiles of each trip's largest difference from its shortest
+route. Recomputing them at the 75th or 95th percentile (on the 20-feature predictions) moves
+the stratified reroute rate between \SI{64}{\percent} and \SI{72}{\percent} and leaves the
+detour and cooling of the trips that move essentially unchanged (\SIrange{31}{33}{\percent},
+\SIrange{0.49}{0.50}{\celsius}); the percentile only sets units, and the weights carry the
+tradeoff.
 
 \paragraph{Caveats.}
 These are \emph{predicted} differences from a model whose strict-split anomaly RMSE
@@ -1574,6 +1632,15 @@ sample showed under the same filters with the original model. The extra candidat
 \SI{1}{\celsius} cooler --- but only \SI{2.0}{\percent} have one that also fits inside
 $\tau = 1.3$, because the cap removes \SI{29.0}{\percent} of all \num{3015} scored
 candidates. Sampling the corridor harder finds longer loops, not shorter shade.
+Measured on the observed June--July composite, the coolest venue candidate inside the cap
+is on average \SI{0.38}{\celsius} cooler than the shortest (median \SI{0.26}{\celsius},
+\num{134} trips; \texttt{venue\_trip\_exposure.csv}), about twice the \SI{0.18}{\celsius}
+the routing-service candidates give on the \num{79} network-search trips
+(Section~\ref{sec:coolest}). The two figures are not a like-for-like contrast of places:
+both come from routing-service candidates, but the venue trips offer about \num{7.5}
+candidates against about \num{4.7}, and they are different trips, longer on average. Both
+are lower bounds on what the network holds: on the same 79 trips the full network search
+finds \SI{0.59}{\celsius}.
 
 \begin{figure}[H]
 \centering

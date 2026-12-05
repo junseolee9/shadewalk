@@ -410,9 +410,10 @@ def _pareto_mask(cost):
     return keep
 
 
-def fig_multiobjective(tables, out):
-    """Routing as a multi-objective problem: the tradeoff surface, not one weighted score."""
-    parts = [p for p in ("route_ranked.csv", "route_ranked_cross.csv") if (tables / p).exists()]
+def fig_multiobjective(tables, out, sfx="_v2"):
+    """Routing as a multi-objective problem: the tradeoff surface, not one weighted score.
+    `sfx` picks the model's tables: "_v2" (20 features, what the paper reports) or "" (6)."""
+    parts = [p for p in (f"route_ranked{sfx}.csv", f"route_ranked_cross{sfx}.csv") if (tables / p).exists()]
     if not parts:
         log.info("  (skipped multiobjective: no route_ranked*.csv)")
         return
