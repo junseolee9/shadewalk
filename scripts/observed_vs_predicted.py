@@ -47,9 +47,11 @@ import pandas as pd
 import rasterio
 from pyproj import Transformer
 from scipy.stats import pearsonr, spearmanr
+from sklearn.ensemble import RandomForestRegressor
 
 from shadewalk import model as M
 from shadewalk.config import load_config
+from shadewalk.dataset import load_table
 from shadewalk.ecostress import find_granules, to_celsius
 from shadewalk.landcover import LandCover
 from shadewalk.recommend import Recommender
@@ -58,6 +60,16 @@ from shadewalk.routing import Route, _overlap, densify
 log = logging.getLogger(__name__)
 MIN_VALID_SHARE = 0.6   # a candidate needs this share of its samples inside valid pixels
 MODES = ("stratified", "cross", "venues")
+
+
+def fit_without_date(tab, features, target_col, date, cfg):
+    """The shipped forest's settings, refit on every training row except one date's."""
+    m = cfg["model"]
+    tr = tab[tab["date"] != date]
+    return RandomForestRegressor(
+        n_estimators=m["n_estimators"], min_samples_leaf=m["min_samples_leaf"],
+        max_depth=m.get("max_depth"), max_features=m["max_features"], n_jobs=-1,
+        random_state=cfg["preprocess"]["random_seed"]).fit(tr[features], tr[target_col])
 
 
 class SceneLST:
@@ -220,11 +232,23 @@ def main():
                     help="degC: the model's pick counts as 'similarly cool' within this of the best")
     ap.add_argument("--venue-candidates", type=int, default=8,
                     help="candidate cap for venue trips (scripts.venues --candidates)")
+    ap.add_argument("--model", choices=["base", "v2"], default="base",
+                    help="v2 = the 20-feature model; each scene is predicted with its own date's "
+                         "weather and sun. Tables get a _v2 suffix")
+    ap.add_argument("--holdout-date", action="store_true",
+                    help="refit the model without each scene's date before scoring that scene "
+                         "(out-of-sample in time). Tables get a _heldout suffix")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     cfg = load_config(args.config)
     out = cfg.path("reports", "tables_dir")
+    sfx = ("_v2" if args.model == "v2" else "") + ("_heldout" if args.holdout_date else "")
+    if args.model == "v2":
+        cfg["model"]["path"] = cfg["model"]["v2_path"]
+        groups = json.loads(cfg.path("model", "metrics_path").with_name("metrics_v2.json")
+                            .read_text())["groups"]
+        cfg["features"]["groups"] = groups
     pre, rt = cfg["preprocess"], cfg["routing"]
     spacing = rt["sample_spacing_m"]
     caps = {"stratified": rt.get("max_candidates"), "cross": rt.get("max_candidates"),
@@ -243,7 +267,13 @@ def main():
 
     lc = LandCover.from_config(cfg)
     # the router is never called: candidates come from the cache
-    rec = Recommender(cfg, M.load(cfg), None, lc)
+    shipped, features, target = M.load(cfg)
+    rec = Recommender(cfg, (shipped, features, target), None, lc)
+    tab = None
+    if args.holdout_date:
+        tab = load_table(cfg)
+        tab["date"] = tab["date"].astype(str)
+        log.info("held-out dates: refitting on %d rows minus each scene's date", len(tab))
     work = []
     for mode, pairs, c in cached_pairs(cfg, args.provider, args.modes):
         for _, p in pairs.iterrows():
@@ -254,17 +284,28 @@ def main():
     log.info("%d cached pairs with >= 2 candidates (%s)", len(work),
              pd.Series([w[0] for w in work]).value_counts().to_dict())
 
-    # model predictions depend only on the hour, so cache them per (pair, route, hour)
+    # predictions depend on the hour (and, for v2, the date), so cache them per scene time;
+    # the cache is cleared whenever the model is refit
     pred_cache = {}
 
-    def predict(mode, pair, k, route, hour):
-        key = (mode, pair, k, hour)
+    def predict(mode, pair, k, route, hour, day):
+        key = (mode, pair, k, hour, day)
         if key not in pred_cache:
-            pred_cache[key] = rec._stats(route, hour, use_model=True).mean_lst_c
+            dates = [pd.Timestamp(day).date()] if args.model == "v2" else None
+            pred_cache[key] = rec._stats(route, hour, use_model=True, dates=dates).mean_lst_c
         return pred_cache[key]
 
+    granules = sorted(granules, key=lambda g: str(scene.loc[g.key, "date"]))
+    fitted_for = None
     rows, route_rows = [], []
     for gi, g in enumerate(granules, 1):
+        day = str(scene.loc[g.key, "date"])
+        if args.holdout_date and day != fitted_for:
+            log.info("  refitting without %s", day)
+            rec = Recommender(cfg, (fit_without_date(tab, features, M.TARGETS[target], day, cfg),
+                                    features, target), None, lc)
+            pred_cache.clear()
+            fitted_for = day
         try:
             sc = SceneLST(g, pre["keep_qc_values"], tuple(pre["lst_valid_range_c"]),
                           pre["max_lst_err_k"])
@@ -284,7 +325,7 @@ def main():
                     continue
                 keep.append(r)
                 obs.append(float(np.nanmean(v)) - smean)
-                pred.append(predict(mode, pair, k, r, hour))
+                pred.append(predict(mode, pair, k, r, hour, day))
                 dist.append(r.distance_m)
             if len(obs) < 2:
                 continue
@@ -301,14 +342,14 @@ def main():
     lc.close()
 
     ev, routes_df = pd.DataFrame(rows), pd.DataFrame(route_rows)
-    ev.to_csv(out / "observed_vs_predicted.csv", index=False)
-    routes_df.to_csv(out / "observed_vs_predicted_routes.csv", index=False)
+    ev.to_csv(out / f"observed_vs_predicted{sfx}.csv", index=False)
+    routes_df.to_csv(out / f"observed_vs_predicted_routes{sfx}.csv", index=False)
     if ev.empty:
         log.warning("no overlapping pair/scene combinations found")
         return
     summary, by_month = summarise(ev, routes_df)
-    summary.to_csv(out / "observed_vs_predicted_summary.csv")
-    by_month.to_csv(out / "observed_vs_predicted_by_month.csv")
+    summary.to_csv(out / f"observed_vs_predicted_summary{sfx}.csv")
+    by_month.to_csv(out / f"observed_vs_predicted_by_month{sfx}.csv")
     with pd.option_context("display.width", 200, "display.max_columns", 40):
         log.info("\n%s", summary.T.to_string())
     log.info("\nTables -> %s", out)
