@@ -1503,6 +1503,53 @@ a shaded sidewalk one block over is visible. The fair comparison is the observed
 result of Section~\ref{sec:coolest}: within $1.3\times$, \SI{45.6}{\percent} of our trips
 have a route at least \SI{0.5}{\celsius} cooler.
 
+\paragraph{End to end: the model searching the whole network.}
+Everything above either picks among a routing service's few candidates or searches the
+network on observed heat, which no walker has on the day. To test the system as it would
+run, we gave the network search of Section~\ref{sec:coolest} the model's heat instead of the
+satellite's and judged the route it found on the satellite's
+(\texttt{scripts/model\_network\_search.py --every 4}). This is a pilot on 20 of the 79
+trips, every fourth one, so five per canopy stratum and five cross-stratum. The model is the
+20-feature forest refitted without any training pixel inside these trips' search areas
+(\SI{3.4}{\percent} of rows), so it has never seen these streets, and its prediction at each
+point is averaged over the same 13 overpasses that make up the observed surface.
+Table~\ref{tab:modelsearch} gives the result. Within $1.3\times$ the shortest length, the
+route the model finds is on average \SI{0.47}{\celsius} cooler than the shortest on observed
+heat, \SI{67}{\percent} of the \SI{0.70}{\celsius} the observed-heat search finds
+(trip bootstrap \SIrange{50}{81}{\percent}). Choosing among the routing service's candidates
+with the same model gets \SI{0.10}{\celsius}, and even a perfect pick among them would get
+only \SI{0.18}{\celsius}. So most of the cooling the system leaves behind comes from where
+it looks for routes, not from the model's errors. The result is weakest at a $1.1\times$
+cap, where the differences are small and the model's route is warmer than the shortest in
+6 of 20 trips, and in the low-canopy stratum (\SI{0.22}{\celsius} of \SI{0.60}{\celsius}).
+With 20 trips this is evidence of direction, not a precise number; running all 79 is the
+obvious next step.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Network search on predicted heat, judged on observed heat (20 trips, mean
+cooling against the shortest path in \si{\celsius}). ``Oracle'': search on the observed
+June--July composite. ``Model, network'': the same search on the spatially held-out model's
+prediction. ``Model, service'' and ``Best service'': the model's pick and the best pick
+among the routing service's candidates.
+Source: \texttt{model\_network\_search\_summary\_every4.csv}.}
+\label{tab:modelsearch}
+\begin{tabular}{lcccc}
+\toprule
+Detour cap & $1.1\times$ & $1.3\times$ & $1.5\times$ & $2.0\times$ \\
+\midrule
+Oracle (observed heat)     & 0.33 & 0.70 & 0.91 & 1.23 \\
+Model, network             & 0.18 & 0.47 & 0.61 & 0.75 \\
+\quad share of oracle      & 53\,\% & 67\,\% & 67\,\% & 61\,\% \\
+Model, service candidates  & 0.03 & 0.10 & 0.12 & 0.40 \\
+Best service candidate     & 0.05 & 0.18 & 0.23 & 0.56 \\
+\midrule
+Model route warmer than shortest & 6/20 & 1/20 & 2/20 & 2/20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \paragraph{Average heat versus total exposure.}
 The score compares routes by their \emph{mean} temperature, which is the right quantity for
 ``which streets are cooler'' but not for ``how much heat does the walk deliver'': a longer
@@ -1775,6 +1822,8 @@ test on a later one --- a better analogue of deployment than leave-one-date-out.
 NLCD canopy at \SI{30}{\metre} is the other half of the resolution problem: even a
 downscaled temperature field would be scored against a land-cover layer that cannot resolve
 a single street tree, so a high-resolution canopy product belongs in the same step.
+The end-to-end network search on predicted heat (Table~\ref{tab:modelsearch}) ran on 20 of
+the 79 trips; the full set, and venue trips, would turn that pilot into a firm estimate.
 
 \paragraph{Extensions.}
 An \textbf{equity analysis} --- canopy in Los Angeles is unevenly distributed
