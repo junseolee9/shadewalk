@@ -25,6 +25,7 @@ Writes reports/tables/model_network_search{_shipped}.csv (one row per trip x cap
 model_network_search_summary{_shipped}.csv.
 """
 import argparse
+import os
 import logging
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -82,12 +83,32 @@ def predict_surface(cfg, model, features, groups, lon, lat, settings, chunk=100_
     static_groups = [g for g in groups if g not in ("base", "airtemp_x", "terrain")]
     time_groups = [g for g in groups if g in ("airtemp_x", "terrain")]
     out = np.zeros(len(lon))
-    for a in range(0, len(lon), chunk):
-        b = min(a + chunk, len(lon))
-        cf = cache / f"pred_{a}_{b}.npy" if cache else None
-        if cf is not None and cf.exists():
-            out[a:b] = np.load(cf)
+    sub = int(os.environ.get("SHADEWALK_SUBCHUNK", chunk))   # smaller saves, same chunk files
+    for a0 in range(0, len(lon), chunk):
+        b0 = min(a0 + chunk, len(lon))
+        cf0 = cache / f"pred_{a0}_{b0}.npy" if cache else None
+        if cf0 is not None and cf0.exists():
+            out[a0:b0] = np.load(cf0)
             continue
+        for a in range(a0, b0, sub):
+            b = min(a + sub, b0)
+            cf = cache / f"pred_{a}_{b}.npy" if cache and (a, b) != (a0, b0) else cf0
+            if cf is not None and cf.exists():
+                out[a:b] = np.load(cf)
+                continue
+            _predict_chunk(lc, tz, cfg, model, features, static_groups, time_groups,
+                           lon, lat, settings, a, b, out)
+            if cf is not None:
+                np.save(cf, out[a:b])
+            log.info("  predicted %d/%d points", b, len(lon))
+        if cf0 is not None and not cf0.exists():
+            np.save(cf0, out[a0:b0])
+    lc.close()
+    return out
+
+
+def _predict_chunk(lc, tz, cfg, model, features, static_groups, time_groups,
+                   lon, lat, settings, a, b, out):
         f = lc.features(lon[a:b], lat[a:b])
         base = pd.DataFrame({"lat": lat[a:b], "lon": lon[a:b]})
         for k, v in f.items():
@@ -103,11 +124,6 @@ def predict_surface(cfg, model, features, groups, lon, lat, settings, chunk=100_
             x = fg.add_groups(x, cfg, time_groups)
             acc += model.predict(x[features])
         out[a:b] = acc / len(settings)
-        if cf is not None:
-            np.save(cf, out[a:b])
-        log.info("  predicted %d/%d points", b, len(lon))
-    lc.close()
-    return out
 
 
 def path_mean(g, nodes, heat):
@@ -186,6 +202,7 @@ def main():
             model = heldout_forest(cfg, features, M.TARGETS[target],
                                    [trip_bbox(t["start"], t["end"]) for t in trips])
             joblib.dump(model, fp)
+    model.n_jobs = int(os.environ.get("SHADEWALK_N_JOBS", -1))   # fewer cores = cooler laptop
     pred = predict_surface(cfg, model, features, groups, lon, lat, settings, cache=cache)
 
     # 4-5. search both surfaces; judge everything on the observed one
