@@ -9,6 +9,7 @@
 \usepackage{amssymb}
 \usepackage{caption}
 \usepackage{subcaption}
+\captionsetup{labelfont=bf}
 \usepackage{float}
 \usepackage{url}
 % numeric citations like the example report: \citep -> [6], \citet -> Hoffman et al. [6].
@@ -18,7 +19,7 @@
 \usepackage{siunitx}
 \sisetup{detect-weight=true}
 
-\graphicspath{{../figures/}}
+\graphicspath{{../figures/paper/}}
 
 \title{\textbf{ShadeWalk LA: Recommending Cooler Pedestrian Routes\\
 from Satellite Land Surface Temperature}}
@@ -170,7 +171,6 @@ with canopy and imperviousness. Sampling up to 4000 pixels per granule gives a f
 is the Pearson correlation with $\Delta\text{LST}$. For the added groups it gives the range
 over the group's columns.}
 \label{tab:features}
-\small
 \begin{tabular}{llllrrr}
 \toprule
 Feature & Source & Type & Derived? & Mean & CV & $r$ with $\Delta$LST \\
@@ -260,7 +260,6 @@ inside the training folds of the strict split. The shipped forest has 100 trees,
 upper block predicts absolute LST; the lower block predicts the within-scene anomaly. Best
 model per column in each block is shown in bold.}
 \label{tab:models}
-\small
 \begin{tabular}{llrrrr}
 \toprule
 Target & Model & random & spatial & temporal & spatial\,+\,temporal \\
@@ -376,14 +375,13 @@ trips (\SI{42.9}{\percent} under the cap), so the weights have a real decision t
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=0.9\textwidth]{multiobjective.png}
-\caption{The routing decision without the weights, on the sampled ORS candidates. (a) every
-candidate as predicted cooling against detour; circles are Pareto-optimal over (temperature,
-distance, canopy), stars the default-weight choice, and the dotted line marks where the old
-$1.3\times$ cap would have cut (shown for reference, not applied). (b) parallel coordinates
-for \num{70} sampled trips, each axis normalised within its own candidate set and oriented
-so lower is better; the recommendation is the heavy line. (c) one trip where the
-recommendation moved, as a radial plot of the four criteria.}
+\includegraphics[width=\textwidth]{multiobjective.png}
+\caption{The routing decision without the weights, on the sampled routing-service candidates.
+(a) Every candidate as predicted cooling against detour; Pareto-optimal candidates over
+(temperature, distance, canopy) are dark blue, the default-weight choice is a star, and the
+dotted line marks where the old $1.3\times$ cap would have cut (not applied). (b) Parallel
+coordinates for 60 sampled trips, each axis normalised within its own candidate set; the
+recommendation is orange. (c) One trip where the recommendation moved, on the four criteria.}
 \label{fig:multiobjective}
 \end{figure}
 
@@ -411,7 +409,6 @@ more time outside: judged by a heat dose (length times absolute temperature), on
 limit (79 trips). ``ORS share'' is the cooling the best sampled ORS candidate reaches under
 the same limit, as a share of the graph search's, over trips where both are defined.}
 \label{tab:coolest}
-\small
 \begin{tabular}{lrrrrrr}
 \toprule
 Detour limit & Median (\si{\celsius}) & P90 (\si{\celsius}) & $\geq$\SI{0.5}{\celsius} (\%) &
@@ -428,14 +425,13 @@ none        & 1.28 & 2.90 & 83.5 & 60.8 & $2.18\times$ & 39.5 \\
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=0.9\textwidth]{coolest_routes.png}
-\caption{The full spread on observed temperature. (a) for each trip, the most cooling
-available at or below each detour, from the shortest path (origin) to the coolest route
-found; the dotted line is the old $1.3\times$ cap, for reference only. (b) the cooling the
-best sampled ORS candidate offers against the coolest route found, no limit; points below
-the diagonal are cooling the sample missed. (c) the fixed-scale weighting: as the heat
-weight rises, the share of trips rerouted, the mean detour (both in percent) and the mean
-cooling over all trips (right axis).}
+\includegraphics[width=\textwidth]{coolest_routes.png}
+\caption{The full spread on observed temperature. (a) For each trip, the most cooling
+available at or below each detour, up to the coolest route found; the dotted line is the old
+$1.3\times$ cap, for reference only. (b) The best sampled routing-service candidate against
+the coolest route found, no limit; points below the diagonal are cooling the sample missed.
+(c) Fixed-scale weighting: as the heat weight rises, the share of trips rerouted and the mean
+detour both grow.}
 \label{fig:coolest}
 \end{figure}
 
@@ -475,7 +471,6 @@ model's route is warmer than the shortest in 15 of 79 trips, and in the low-cano
 
 \begin{table}[tbp]
 \centering
-\small
 \caption{Network search on predicted heat, judged on observed heat (79 trips, mean
 cooling against the shortest path in \si{\celsius}). ``Oracle'' searches the observed
 surface, ``Model, network'' the held-out model's prediction; the last two rows pick among
@@ -506,7 +501,7 @@ because of land cover. The hottest are Sepulveda Basin ($+$\SI{5.2}{\celsius}), 
 Dodger Stadium, all ringed by parking; the coolest are the Riviera golf course
 (\SI{-8.6}{\celsius}), the UCLA campus and two beaches. We routed \num{134} trips to the venues
 at three hours each with up to eight candidates (this run still used the old filters).
-Reachable cooling is \emph{uncorrelated} with how hot the venue is ($r = -0.13$;
+Reachable cooling is \emph{uncorrelated} with how hot the venue is ($r = -0.03$;
 Figure~\ref{fig:venues}a). What predicts it is canopy at the origin ($r = 0.32$): trips
 starting with over \SI{25}{\percent} canopy average \SI{0.69}{\celsius} reachable, while the
 \SIrange{0}{3}{\percent} bin, 171 of 402 trip--hours, averages \SI{0.15}{\celsius} and never
@@ -516,12 +511,12 @@ routing helps where canopy exists but is unevenly distributed.
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=0.85\textwidth]{venues.png}
-\caption{(a) Observed venue heat against the cooling a router can actually reach there;
-bubble size is the share of trips rerouted, colour is mean canopy along the trips. The hot
-venues sit at the bottom right: hot, and with nothing to route around. (b) Available
-cooling before and after the detour cap, binned by the canopy at the trip's origin, with
-the reroute rate of each bin.}
+\includegraphics[width=\textwidth]{venues.png}
+\caption{Olympic venues (the run with the old detour cap and minimum-cooling rule). (a)
+Observed venue heat against the cooling reachable within the cap; bubble size is the share
+of trip--hours rerouted and colour the mean canopy along the trips. Only Pauley Pavilion
+reroutes. (b) Cooling available with any detour and within the cap, by canopy at the trip's
+origin; labels give the share of trip--hours rerouted.}
 \label{fig:venues}
 \end{figure}
 
