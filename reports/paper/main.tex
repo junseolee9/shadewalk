@@ -462,36 +462,37 @@ accuracy, so the ranking largely transfers from pixels to routes. Its choice cap
 
 \paragraph{End to end.} Finally, we gave the network search the model's heat instead of the
 satellite's and judged the route it found on the satellite's. The forest was refitted without
-any training pixel inside the trips' search areas (\SI{3.4}{\percent} of rows), so it had
-never seen these streets. In a 20-trip pilot (Table~\ref{tab:modelsearch}), within
-$1.3\times$ the shortest length the model's route is \SI{0.47}{\celsius} cooler than the
-shortest on observed heat, \SI{67}{\percent} of what the observed-heat search finds (trip
-bootstrap \SIrange{50}{81}{\percent}). Choosing among the routing service's candidates with
-the same model gets \SI{0.10}{\celsius}, and even a perfect pick among them only
-\SI{0.18}{\celsius}. Most of the cooling the system leaves behind comes from where it looks
-for routes, not from the model's errors. The result is weakest at a $1.1\times$ cap and in
-the low-canopy stratum.
+any training pixel inside the trips' search areas (\SI{10}{\percent} of rows), so it had
+never seen these streets. Over all 79 trips (Table~\ref{tab:modelsearch}), within
+$1.3\times$ the shortest length the model's route is \SI{0.35}{\celsius} cooler than the
+shortest on observed heat, \SI{60}{\percent} of what the observed-heat search finds (trip
+bootstrap \SIrange{48}{71}{\percent}), rising to \SI{70}{\percent} at $1.5\times$. Choosing
+among the routing service's candidates with the same model gets \SI{0.11}{\celsius}, and even a
+perfect pick among them only \SI{0.18}{\celsius}. Most of the cooling the system leaves behind comes from where it looks
+for routes, not from the model's errors. The result is weakest at tight caps, where the
+model's route is warmer than the shortest in 15 of 79 trips, and in the low-canopy stratum
+(\SI{0.14}{\celsius} of \SI{0.59}{\celsius}).
 
 \begin{table}[tbp]
 \centering
 \small
-\caption{Network search on predicted heat, judged on observed heat (20 trips, mean
+\caption{Network search on predicted heat, judged on observed heat (79 trips, mean
 cooling against the shortest path in \si{\celsius}). ``Oracle'' searches the observed
 surface, ``Model, network'' the held-out model's prediction; the last two rows pick among
 the routing service's candidates.
-Source: \texttt{model\_network\_search\_summary\_every4.csv}.}
+Source: \texttt{model\_network\_search\_summary.csv}.}
 \label{tab:modelsearch}
 \begin{tabular}{lcccc}
 \toprule
 Detour cap & $1.1\times$ & $1.3\times$ & $1.5\times$ & $2.0\times$ \\
 \midrule
-Oracle (observed heat)     & 0.33 & 0.70 & 0.91 & 1.23 \\
-Model, network             & 0.18 & 0.47 & 0.61 & 0.75 \\
-\quad share of oracle      & 53\,\% & 67\,\% & 67\,\% & 61\,\% \\
-Model, service candidates  & 0.03 & 0.10 & 0.12 & 0.40 \\
-Best service candidate     & 0.05 & 0.18 & 0.23 & 0.56 \\
+Oracle (observed heat)     & 0.30 & 0.59 & 0.82 & 1.13 \\
+Model, network             & 0.18 & 0.35 & 0.57 & 0.80 \\
+\quad share of oracle      & 59\,\% & 60\,\% & 70\,\% & 71\,\% \\
+Model, service candidates  & 0.06 & 0.11 & 0.14 & 0.33 \\
+Best service candidate     & 0.10 & 0.18 & 0.24 & 0.49 \\
 \midrule
-Model route warmer than shortest & 6/20 & 1/20 & 2/20 & 2/20 \\
+Model route warmer than shortest & 15/79 & 15/79 & 8/79 & 8/79 \\
 \bottomrule
 \end{tabular}
 \end{table}
