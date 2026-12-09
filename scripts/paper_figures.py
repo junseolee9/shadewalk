@@ -57,7 +57,7 @@ def fig_correlation(df, features, out):
     cols = [c for c in features if c in df] + ["lst_c", "dlst_c"]
     m = df[cols].corr().to_numpy()
     lab = [names.get(c, c) for c in cols]
-    fig, ax = plt.subplots(figsize=(2.45, 2.3))
+    fig, ax = plt.subplots(figsize=(2.3, 2.2))
     im = ax.imshow(m, cmap=DIV, vmin=-1, vmax=1)
     ax.set_xticks(range(len(cols)), lab, rotation=45, ha="right")
     ax.set_yticks(range(len(cols)), lab)
@@ -316,11 +316,9 @@ def main():
     tables = cfg.path("reports", "tables_dir")
     df = pd.read_csv(cfg.path("data", "dataset_csv"))
     features = [f for f in features_for(cfg) if f in df.columns]
-    # Figure 1 is NOT redrawn here: training.csv now holds the later canopy raster, while the
-    # paper's Table 1 and EDA text (r = -0.487) come from the earlier build behind that figure.
-    if "--eda" in __import__("sys").argv:
-        fig_correlation(df, features, out)
-        fig_landcover(df, out)
+    # Figure 1, Table 1 and the EDA text describe this table (the later NLCD canopy release)
+    fig_correlation(df, features, out)
+    fig_landcover(df, out)
     fig_multiobjective(tables, out)
     fig_coolest(tables, out)
     fig_venues(tables, out)

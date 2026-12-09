@@ -1,9 +1,9 @@
 claim,value
 LST variance between scenes (%),75.1
 LST variance within scenes (%),24.9
-"corr(canopy_100m, dlst_c)",-0.4871
-"corr(canopy_pct, dlst_c)",-0.4012
+"corr(canopy_100m, dlst_c)",-0.3895
+"corr(canopy_pct, dlst_c)",-0.332
 dlst_c sd (C),4.41
 coldest pixel after cleaning (C),9.59
 coldest scene mean after cleaning (C),12.02
-"RF strict R2, nine features, tuning subsample",0.3473
+"RF strict R2, nine features, tuning subsample",0.3147

@@ -13,6 +13,7 @@ that lets the same date appear in train and test therefore flatters it badly.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -22,6 +23,9 @@ from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegresso
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LinearRegression, Ridge
+
+# cores for the forests; SHADEWALK_N_JOBS=3 keeps a laptop from overheating on long runs
+N_JOBS = int(os.environ.get("SHADEWALK_N_JOBS", -1))
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.model_selection import GroupKFold, KFold
 from sklearn.tree import DecisionTreeRegressor
@@ -97,7 +101,7 @@ def model_factories(cfg: Config) -> dict:
             max_depth=m.get("dt_max_depth", 12), min_samples_leaf=20, random_state=seed),
         "RandomForest": lambda: RandomForestRegressor(
             n_estimators=m.get("grid_n_estimators", 150), min_samples_leaf=m["min_samples_leaf"],
-            max_depth=m.get("max_depth"), max_features=m["max_features"], n_jobs=-1, random_state=seed),
+            max_depth=m.get("max_depth"), max_features=m["max_features"], n_jobs=N_JOBS, random_state=seed),
         "HistGradientBoosting": lambda: HistGradientBoostingRegressor(
             learning_rate=m.get("hgb_learning_rate", 0.1), max_depth=m.get("hgb_max_depth", 8),
             max_iter=m.get("hgb_max_iter", 300), random_state=seed),
@@ -140,7 +144,7 @@ def train(df: pd.DataFrame, cfg: Config):
         min_samples_leaf=m["min_samples_leaf"],
         max_depth=m.get("max_depth"),
         max_features=m["max_features"],
-        n_jobs=-1,
+        n_jobs=N_JOBS,
         random_state=seed,
     ).fit(df[features], df[target_col])
 

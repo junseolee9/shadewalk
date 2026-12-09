@@ -22,7 +22,7 @@ from sklearn.inspection import permutation_importance
 
 from shadewalk.config import load_config
 from shadewalk.dataset import features_for, load_table
-from shadewalk.model import SPLITS, TARGETS, cross_validate, iter_folds, model_factories
+from shadewalk.model import N_JOBS, SPLITS, TARGETS, cross_validate, iter_folds, model_factories
 
 log = logging.getLogger(__name__)
 
@@ -45,9 +45,8 @@ def subsample(df, n, seed):
     if len(df) <= n:
         return df
     per = max(1, n // df["granule"].nunique())
-    return (df.groupby("granule", group_keys=False)
-              .apply(lambda g: g.sample(min(len(g), per), random_state=seed))
-              .reset_index(drop=True))
+    return pd.concat([g.sample(min(len(g), per), random_state=seed)
+                      for _, g in df.groupby("granule")]).reset_index(drop=True)
 
 
 def features_table(df, features, out_dir):
@@ -152,11 +151,11 @@ def main():
 
     log.info("\n[5/5] importance + model size")
     tr, te = next(iter_folds(df, "spatial_temporal", cfg, 3))
-    rf = RandomForestRegressor(n_estimators=cfg["model"]["grid_n_estimators"], n_jobs=-1,
+    rf = RandomForestRegressor(n_estimators=cfg["model"]["grid_n_estimators"], n_jobs=N_JOBS,
                                random_state=seed, **tuned["RandomForest"])
     rf.fit(df.iloc[tr][features], df.iloc[tr][TARGETS["dlst"]])
     perm = permutation_importance(rf, df.iloc[te][features], df.iloc[te][TARGETS["dlst"]],
-                                  n_repeats=5, random_state=seed, n_jobs=-1)
+                                  n_repeats=5, random_state=seed, n_jobs=N_JOBS)
     imp = pd.DataFrame({"feature": features,
                         "impurity": rf.feature_importances_,
                         "permutation_mean": perm.importances_mean,
@@ -171,7 +170,7 @@ def main():
         m = RandomForestRegressor(n_estimators=n_est, max_depth=depth,
                                   min_samples_leaf=cfg["model"]["min_samples_leaf"],
                                   max_features=cfg["model"]["max_features"],
-                                  n_jobs=-1, random_state=seed)
+                                  n_jobs=N_JOBS, random_state=seed)
         m.fit(df.iloc[tr][features], df.iloc[tr][TARGETS["dlst"]])
         joblib.dump({"model": m}, tmp, compress=3)
         from sklearn.metrics import r2_score

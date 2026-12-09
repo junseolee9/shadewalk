@@ -26,7 +26,7 @@ from sklearn.inspection import permutation_importance
 from scripts.robustness import subsample
 from shadewalk.config import PROJECT_ROOT, load_config
 from shadewalk.feature_groups import GROUP_COLUMNS, LOCATION, columns_for
-from shadewalk.model import _scores, iter_folds, model_factories
+from shadewalk.model import N_JOBS, _scores, iter_folds, model_factories
 
 log = logging.getLogger(__name__)
 TARGET = "dlst_c"
@@ -69,7 +69,7 @@ def shipped_rf(cfg):
     m, seed = cfg["model"], cfg["preprocess"]["random_seed"]
     return lambda: RandomForestRegressor(
         n_estimators=m["n_estimators"], min_samples_leaf=m["min_samples_leaf"],
-        max_depth=m.get("max_depth"), max_features=m["max_features"], n_jobs=-1, random_state=seed)
+        max_depth=m.get("max_depth"), max_features=m["max_features"], n_jobs=N_JOBS, random_state=seed)
 
 
 def ranking(sub: pd.DataFrame, pred: np.ndarray, rng) -> list:
@@ -183,7 +183,7 @@ def held_out_importance(df, cols, cfg, make):
     for tr, te in iter_folds(df, "spatial_temporal", cfg, 3):
         mdl = make().fit(df.iloc[tr][cols], df.iloc[tr][TARGET])
         r = permutation_importance(mdl, df.iloc[te][cols], df.iloc[te][TARGET],
-                                   n_repeats=5, random_state=seed, n_jobs=-1)
+                                   n_repeats=5, random_state=seed, n_jobs=N_JOBS)
         imp.append(r.importances_mean)
     imp = np.array(imp)
     return (pd.DataFrame({"feature": cols, "perm_importance_mean": imp.mean(0), "fold_std": imp.std(0)})
