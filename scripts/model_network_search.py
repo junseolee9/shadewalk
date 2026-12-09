@@ -178,8 +178,14 @@ def main():
     if args.shipped:
         model = shipped
     else:
-        model = heldout_forest(cfg, features, M.TARGETS[target],
-                               [trip_bbox(t["start"], t["end"]) for t in trips])
+        import joblib
+        fp = cache / "heldout_forest.joblib"      # reused on a resumed run (fixed seed, same fit)
+        if fp.exists():
+            model = joblib.load(fp)
+        else:
+            model = heldout_forest(cfg, features, M.TARGETS[target],
+                                   [trip_bbox(t["start"], t["end"]) for t in trips])
+            joblib.dump(model, fp)
     pred = predict_surface(cfg, model, features, groups, lon, lat, settings, cache=cache)
 
     # 4-5. search both surfaces; judge everything on the observed one
