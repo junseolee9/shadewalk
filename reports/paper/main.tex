@@ -48,36 +48,28 @@ from Satellite Land Surface Temperature}}
 
 \begin{abstract}
 Extreme heat is the deadliest weather hazard in the United States, and in a car-centric city
-such as Los Angeles those most exposed are the people who walk --- yet every navigation app
-optimises distance alone. We ask whether free satellite and land-cover data suffice to
-recommend a measurably cooler walking route. Fusing ECOSTRESS land surface temperature (LST)
-with NLCD canopy and impervious rasters, our central finding is negative and instructive:
-predicting \emph{absolute} LST under a random or purely spatial split reports $R^2 = 0.87$,
-but the same models fall to $R^2 \approx 0$ once held-out \emph{dates} are introduced ---
-almost all the apparent skill was the model recalling how hot each overpass was. Re-posing
-the task as the \emph{within-scene anomaly} $\Delta$LST, which is what a router actually
-compares, gives a model that is modest ($R^2 = 0.348 \pm 0.013$ for the shipped model under a
-joint spatial-and-temporal split) but stable. Judged on what routing needs ---
-ordering, not calibration --- it picks the cooler of two locations in an unseen scene
-\SI{72.7}{\percent} of the time. On 79 origin--destination pairs we search the OpenStreetMap pedestrian graph
-for the coolest route on the \emph{observed} June--July surface: within a $1.3\times$
-detour, \SI{45.6}{\percent} of trips have a route at least \SI{0.5}{\celsius} cooler, yet
-the sampled routing-service alternatives we had relied on capture only about a third of
-that cooling. Replacing the model with the
-observed scene shows that the ranking itself transfers from pixels to paths: over
-\num{2146} pair--scene comparisons, each scored by the 20-feature model refitted without
-that date, the model picks the satellite's coolest candidate \SI{43.2}{\percent} of the time
-(chance \SI{18.1}{\percent}), agrees on \SI{67.8}{\percent} of candidate pairs, and its choice
-captures \SI{57}{\percent} of the cooling the satellite says was available, for
-\SI{1}{\percent} extra walking. \end{abstract}
+such as Los Angeles those most exposed are the people who walk, yet navigation apps optimise
+distance alone. We ask whether free satellite and land-cover data suffice to recommend a
+measurably cooler walking route. Fusing ECOSTRESS land surface temperature (LST) with NLCD
+canopy and impervious rasters, we find that predicting \emph{absolute} LST looks accurate
+($R^2 = 0.87$) only until held-out \emph{dates} are introduced, when it falls to
+$R^2 \approx 0$. Predicting the \emph{within-scene anomaly}, which is what a router compares,
+gives a modest but stable model ($R^2 = 0.348$) that picks the cooler of two locations in an
+unseen scene \SI{72.7}{\percent} of the time. We treat routing as a multi-objective problem
+over temperature, canopy and distance. Judged on observed satellite temperature on dates the
+model never saw, its route choice captures \SI{57}{\percent} of the available cooling for
+\SI{1}{\percent} extra walking, and a search of the whole street network finds far more
+cooling than the few alternatives a routing service offers. At the LA28 Olympic venues the
+hottest sites have almost no cooler approach, which points to shade infrastructure rather
+than routing.
+\end{abstract}
 
 %====================================================================
 \section{Introduction}
 \label{sec:intro}
 
 \subsection{Motivation}
-
-\subsubsection{Urban heat and pedestrians}
+\paragraph{Urban heat and pedestrians.}
 Heat is the leading weather-related cause of death in the United States
 \citep{nws_hazstat}. It is also unevenly spread within a city. Tree cover and paved surface
 account for much of the temperature difference between nearby blocks
@@ -90,7 +82,7 @@ cooler than places with none (Section~\ref{sec:eda}). A pedestrian cannot change
 choose which streets to walk, and that choice is usually made by software that only looks
 at distance.
 
-\subsubsection{Why this is a sustainable development problem}
+\paragraph{Why this is a sustainable development problem.}
 The course frames its projects around the UN Sustainable Development Goals, and ours fits
 two of them. Goal~3 (good health and well-being) covers heat illness, which is a direct and
 largely preventable harm. Goal~11 (sustainable cities and communities) asks for cities where
@@ -110,19 +102,14 @@ limit.
 
 \subsection{High-level outline of goals and approaches}
 
-The project has four objectives.
-\begin{enumerate}
-  \item \textbf{Data.} Build a clean daytime dataset for Los Angeles that joins satellite
-        surface temperature with land cover, buildings, weather and terrain
-        (Section~\ref{sec:data}).
-  \item \textbf{Prediction.} Predict temperature differences within a scene and compare a
-        linear baseline with tree-based models under validation that holds out both
-        locations and dates (Sections~\ref{sec:task-def}--\ref{sec:robust-results}).
-  \item \textbf{Recommendation.} Score candidate routes on temperature, canopy and distance
-        and return one route per trip (Section~\ref{sec:routing-approach}).
-  \item \textbf{Validation.} Check the chosen routes against the temperatures the satellite
-        actually observed, on dates the model never saw (Section~\ref{sec:obsvspred}).
-\end{enumerate}
+The project has four objectives: \textbf{data}, a clean daytime dataset joining satellite
+surface temperature with land cover, buildings, weather and terrain
+(Section~\ref{sec:data}); \textbf{prediction}, a model of temperature differences within a
+scene, validated by holding out both locations and dates (Section~\ref{sec:task});
+\textbf{recommendation}, scoring candidate routes on temperature, canopy and distance
+(Section~\ref{sec:task2}); and \textbf{validation}, checking chosen routes against the
+temperatures the satellite observed on dates the model never saw
+(Section~\ref{sec:obsvspred}).
 
 \section{Related Work}
 \label{sec:related}
@@ -171,8 +158,7 @@ reported $R^2$ by almost a full unit.
 
 The base model uses two public sources, ECOSTRESS and NLCD. The 20-feature model used for
 routing adds three more inputs: county building outlines, ERA5 weather and terrain
-measures computed from the ECOSTRESS elevation layer. All data are free, and no commercial
-API is used in the modelling pipeline.
+measures computed from the ECOSTRESS elevation layer.
 
 \subsection{ECOSTRESS land surface temperature}
 We use the ECOSTRESS \texttt{ECO\_L2T\_LSTE} v002 product \citep{fisher2020ecostress,
@@ -242,9 +228,7 @@ the 20-feature routing model adds the three groups in the middle block. The last
 each feature's correlation with the within-scene anomaly, the target we use from
 Section~\ref{sec:target} on. Neighbourhood canopy correlates more strongly with the anomaly
 ($-0.487$) than single-pixel canopy ($-0.401$), which is why the 100\,m averages replaced the
-raw values. \texttt{hour} and \texttt{dist\_coast\_km} have almost no linear correlation with
-the anomaly but still get high importance in tree models; Section~\ref{sec:robust-results}
-explains why we dropped \texttt{dist\_coast\_km}.
+raw values.
 
 \begin{table}[tbp]
 \centering
@@ -399,21 +383,17 @@ Target & Model & random & spatial & temporal & spatial\,+\,temporal \\
 \end{tabular}
 \end{table}
 
-Three findings follow.
-
 \paragraph{Finding 1: the headline $R^2$ of the naive setup is an artefact.}
 Predicting absolute LST on a random split gives $R^2 = 0.875$, and blocking in space barely
 changes it ($0.865$) --- but holding out \emph{dates} collapses it to $-0.271$, with the best
-strict-split model reaching only $0.045$ and four of the five models negative. A negative $R^2$ means
-the model does worse than predicting the mean. The apparent skill was the model inferring
+strict-split model reaching only $0.045$ and four of the five models negative. The apparent skill was the model inferring
 from latitude, longitude and hour \emph{which granule} a pixel came from, then recalling that
 granule's temperature level. Spatial blocking --- the standard remedy --- does not catch
 this, because the leak runs along the time axis.
 
 \paragraph{Finding 2: the anomaly target is stable.}
 Under \texttt{dlst} every model degrades gracefully from random ($0.565$) to strict
-($0.354$) rather than falling off a cliff. The strict-split
-numbers are modest, but they are numbers we believe.
+($0.354$) rather than falling off a cliff.
 
 \paragraph{Finding 3: the model ranking depends on the split.}
 Gradient boosting wins under random and spatial splits; the random forest wins once dates
@@ -502,26 +482,15 @@ satellite directly.
 \subsection{Results: robustness checks}
 \label{sec:robust-results}
 
-\paragraph{Leave-one-date-out.}
-When we hold out one date at a time, the random forest averages $R^2 = 0.411$ (bootstrap
-\SI{95}{\percent} CI $[0.285, 0.532]$) and the linear baseline $0.337$ $[0.224, 0.445]$. The
-forest is better, but the intervals overlap. The spread across dates is wide, from $-0.118$ to
-$0.805$ for the forest. On some days land cover explains much
-of the pattern; on others the whole basin has a similar temperature and there is little to
-predict, possibly because of haze or the marine layer, which we did not check. This test
-holds out dates but not locations, so $0.411$ should be read as an upper bound on the strict
-spatial\,$+$\,temporal score of $0.354$.
-
-\paragraph{Canopy is the only feature that matters to both models.}
-We removed each feature in turn. Removing
-\texttt{canopy\_100m} costs the most ($-0.040$ for the forest, $-0.045$ for the linear
-model), and it is the only feature whose removal hurts both. Removing \texttt{hour} costs the
-forest $0.030$ but the linear model nothing ($+0.001$), which suggests the forest uses it to
-recognise the scene rather than as a physical effect. No other feature changes the forest's
-score by more than $0.014$. Removing \texttt{canopy\_pct}, \texttt{impervious\_pct} or
-\texttt{dist\_coast\_km} slightly improves the score. Distance to the coast seems to act as another way of encoding location. We therefore cut the base model from nine features to six,
-which scores slightly higher ($0.354$ against $0.347$). Going further hurts: dropping the
-coordinates costs $0.04$, and a canopy-only model reaches only $0.231$.
+\paragraph{Leave-one-date-out and feature removal.}
+Holding out one date at a time, the random forest averages $R^2 = 0.411$ (bootstrap
+\SI{95}{\percent} CI $[0.285, 0.532]$) and the linear baseline $0.337$; the spread across dates
+is wide ($-0.118$ to $0.805$), because on some days the basin has little spatial pattern to
+predict. Removing \texttt{canopy\_100m} costs the most ($-0.040$ forest, $-0.045$ linear) and
+is the only removal that hurts both models. Removing \texttt{hour} costs the forest $0.030$
+but the linear model nothing, so the forest uses it to recognise the scene. Removing
+\texttt{canopy\_pct}, \texttt{impervious\_pct} or \texttt{dist\_coast\_km} slightly improves
+the score, so the base model has six features rather than nine.
 
 \paragraph{Ranking works better than $R^2$ suggests.}
 The router does not need exact temperatures; it needs to know which candidate is cooler.
@@ -529,9 +498,7 @@ Across all 62 held-out scenes, the random forest reaches a median Spearman corre
 $0.649$ and a \textbf{mean pairwise accuracy of \SI{72.7}{\percent}}: given two random
 locations in an unseen scene, it picks the cooler one about 73 times in 100 (linear model:
 $0.630$ and \SI{71.9}{\percent}). This is why we expect the system to rank routes more
-reliably than its $R^2$ implies (Section~\ref{sec:routes}). Per-scene Spearman still ranges
-from $-0.008$ to $0.887$, and the worst scenes are near chance, but these are the same scenes
-where $R^2$ is low, which fits the explanation that they have little spatial pattern to find.
+reliably than its $R^2$ implies (Section~\ref{sec:routes}).
 
 %====================================================================
 \section{Task 2: Recommending a Cooler Walking Route}
@@ -540,8 +507,7 @@ where $R^2$ is low, which fits the explanation that they have little spatial pat
 The second task is an optimisation over routes. The input is an origin, a destination and a
 time of day; the output is one walking route. Task~1's model supplies the temperature: it
 is queried every \SI{50}{\metre} along each candidate, and the router scores candidates on
-predicted temperature, canopy and length. We evaluate the router on observed satellite
-temperature wherever we can, so that the model's errors are measured rather than assumed.
+predicted temperature, canopy and length.
 
 \subsection{Approach: route recommendation}
 \label{sec:routing-approach}
@@ -572,21 +538,14 @@ masks as the training table, sampled every \SI{30}{\metre} and averaged over all
 daytime June--July scenes that observed it. The model plays no part here.
 
 Minimising the \emph{mean} temperature of a path is not a shortest-path problem: it is a
-ratio, and a route can lower its mean by adding cool distance rather than by avoiding hot
-streets. We therefore enumerate candidates two ways and judge every one by its actual
-length-weighted mean. First, a penalised sweep: Dijkstra's algorithm \citep{dijkstra1959}
-with edge cost $\ell_e \max\bigl(\varepsilon, 1 + \lambda(h_e - h_\text{ref})\bigr)$ for
-\num{40} values of $\lambda$, where $h_\text{ref}$ starts at the shortest path's mean and
-is lowered to the best mean found after each round, in the spirit of Dinkelbach's method for
-fractional objectives \citep{dinkelbach1967}. Cool streets become nearly free and hot ones
-expensive, but no street can become \emph{rewarding}, so this alone never buys a long cool
-detour. Second, a via-node search: for each of nine penalty levels, one shortest-path tree
-from the origin and one from the destination give the route origin\,$\to m\to$\,destination
-through \emph{every} node $m$ at once, and for each detour limit from $1.05\times$ to
-$3\times$ the shortest we rebuild the three via routes with the lowest mean. A trip yields a median of \num{60} distinct paths. The search is not an exact
-optimum, so we call its result the coolest route \emph{found}; against the ORS candidates
-scored on the same surface it is at least as cool in \num{74} of \num{79} trips at
-$1.3\times$ and \num{77} of \num{79} at $1.5\times$.
+ratio, and a route can lower its mean by adding cool distance. We therefore generate many
+paths and judge each by its length-weighted mean: a penalised Dijkstra sweep
+\citep{dijkstra1959} with edge cost $\ell_e \max\bigl(\varepsilon, 1 + \lambda(h_e -
+h_\text{ref})\bigr)$ over \num{40} values of $\lambda$, with $h_\text{ref}$ updated in the
+spirit of Dinkelbach's method \citep{dinkelbach1967}, plus a via-node search that builds the
+coolest route through every intermediate node for each detour limit from $1.05\times$ to
+$3\times$. A trip yields a median of \num{60} distinct paths; we call the best the coolest
+route \emph{found}, since the search is not an exact optimum.
 
 \paragraph{Scoring, without hard filters.}
 Every criterion is measured against the trip's shortest route $r_0$ and divided by a scale
@@ -635,7 +594,7 @@ with no candidate filtered out.
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=\textwidth]{multiobjective.png}
+\includegraphics[width=0.9\textwidth]{multiobjective.png}
 \caption{The routing decision without the weights, on the sampled ORS candidates. (a) every
 candidate as predicted cooling against detour; circles are Pareto-optimal over (temperature,
 distance, canopy), stars the default-weight choice, and the dotted line marks where the old
@@ -665,9 +624,7 @@ and the weights have a real decision to make --- unlike under the cap, where tha
 To find the coolest route there is, judged on observed rather than predicted temperature, we
 run the graph search of Section~\ref{sec:routing-approach}, run on the same \num{80} trips with
 edge temperatures from the \num{43} June--July daytime scenes (\num{15} dates, overpasses
-from 08:53 to 18:20 local). \num{79} trips are scored. Every number in this
-subsection is an \emph{observed} within-scene anomaly, averaged over the season --- an
-average spatial pattern, not the temperature at a particular hour.
+from 08:53 to 18:20 local). \num{79} trips are scored.
 
 \begin{table}[tbp]
 \centering
@@ -692,7 +649,7 @@ none        & 1.28 & 2.90 & 83.5 & 60.8 & $2.18\times$ & 39.5 \\
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=\textwidth]{coolest_routes.png}
+\includegraphics[width=0.9\textwidth]{coolest_routes.png}
 \caption{The full spread on observed temperature. (a) for each trip, the most cooling
 available at or below each detour, from the shortest path (origin) to the coolest route
 found; the dotted line is the old $1.3\times$ cap, for reference only. (b) the cooling the
@@ -760,25 +717,14 @@ All            & \num{2146} & \textbf{43.2} (18.1) & \textbf{67.8} & $+0.95$ & \
 \end{tabular}
 \end{table}
 
-Three things follow. First, the agreement is real but far from perfect. With the date held
-out, the 20-feature model and the satellite pick the same coolest route in
-\SI{43.2}{\percent} of pair--scenes against a chance rate of \SI{18.1}{\percent}, and in
-\SI{46.8}{\percent} against \SI{23.6}{\percent} on the stratified trips alone; the 6-feature
-model scores \SI{46.2}{\percent} on its smaller set. The venue trips are the hardest
-(\SI{39.7}{\percent}, chance \SI{14.3}{\percent}) because they offer about seven candidates
-instead of four or five. The
-per-scene correlation between predicted and observed route means (shipped model) has a
-median of $0.82$ but a long tail of scenes where it is negative --- the same thermally flat scenes that defeat $R^2$ in
-Section~\ref{sec:robust-results}. Second, the ordering metric largely transfers from pixels
-to routes: \SI{67.8}{\percent} pairwise agreement here (\SI{68.6}{\percent} for the
-6-feature model) against the \SI{72.7}{\percent}
-pixel-level pairwise accuracy of Section~\ref{sec:robust-results}, both measured on dates the
-model did not see. Third, and most useful for the application, picking the model's route
-rather than the satellite's costs little: the 20-feature model's choice captures
-\SI{57}{\percent} of the observed cooling that the best candidate offered
-(\SI{0.41}{\celsius} of \SI{0.72}{\celsius}) for a mean length difference of
-\SI{1.0}{\percent} (6-feature: \SI{63.1}{\percent}, \SI{0.37}{\celsius} of
-\SI{0.58}{\celsius}, on the stratified and cross-stratum trips only).
+With the date held out, the model and the satellite pick the same coolest route in
+\SI{43.2}{\percent} of pair--scenes against a chance rate of \SI{18.1}{\percent}; the venue
+trips, with about seven candidates each, are the hardest (\SI{39.7}{\percent}, chance
+\SI{14.3}{\percent}). Pairwise agreement is \SI{67.8}{\percent}, close to the
+\SI{72.7}{\percent} pixel-level accuracy of Section~\ref{sec:robust-results}, so the ranking
+largely transfers from pixels to routes. Most useful for the application, the model's choice
+captures \SI{57}{\percent} of the observed cooling the best candidate offered
+(\SI{0.41}{\celsius} of \SI{0.72}{\celsius}) for \SI{1.0}{\percent} extra length.
 
 One caveat bounds all of it: the observed comparison can only be made at overpass times on
 the 18 dates we hold, not at the 10:00/13:00/16:00 clock times used for the routing
@@ -800,12 +746,10 @@ is \textbf{180 + 60 pair--hour evaluations} with \numrange{2}{5} candidates each
 section scores candidates with the \emph{model}; Section~\ref{sec:coolest} scores them, and
 the coolest route found, on the observed scene.
 
-\paragraph{A note on the model.} All numbers in this section use the 20-feature model. Because its weather and sun-position features
-depend on the date, each candidate is scored on a typical summer day: the prediction at
-every point is averaged over every seventh cached summer day at the evaluation hour. On the
-same candidates it picks the same route as the 6-feature model in \SI{84}{\percent}
-(stratified) and \SI{94}{\percent} (cross-stratum) of pair--hours
-(\texttt{route\_model\_comparison.csv}). 
+\paragraph{A note on the model.} We use the 20-feature model, averaging each prediction over
+a typical set of summer days at the evaluation hour; it picks the same route as the
+6-feature model in \SI{84}{\percent} of stratified pair--hours.
+
 \paragraph{What the system recommends without filters.}
 With the default weights, fixed scales and no filters the system moves off the shortest
 route in \textbf{\SI{66.7}{\percent} of stratified and \SI{88.3}{\percent} of cross-stratum
@@ -819,15 +763,11 @@ pair--hours that do move gain \SI{0.49}{\celsius} for \SI{31}{\percent} extra le
 takes the rate to \SI{10.6}{\percent}, re-applying only the $1.3\times$ cap to
 \SI{55.0}{\percent}, and both together to \SI{2.8}{\percent}.
 
-The high rate reflects a cheap price for distance at the default weights: in the low-canopy stratum, where the
-available cooling is smallest, \SI{78.3}{\percent} of pair--hours still move, trading a
-median \SI{0.23}{\celsius} for \SI{13}{\percent} extra length, and a third of all changes
-(\SI{32.5}{\percent}) cool by less than \SI{0.1}{\celsius} and are bought mainly by canopy.
-Two further cautions qualify the rate. The cooling is in the \emph{mean},
-not the peak: the hottest sampled point along the chosen route is only \SI{0.01}{\celsius}
-cooler on average, so a detour typically dilutes exposure rather than avoiding the hottest
-block. And in \num{14} of \num{173} changed pair--hours the chosen route is predicted to be
-\emph{warmer} than the shortest, traded for canopy.
+The high rate reflects a cheap price for distance at the default weights: even in the
+low-canopy stratum \SI{78.3}{\percent} of pair--hours move, and a third of all changes cool by
+less than \SI{0.1}{\celsius}, bought mainly by canopy. The cooling is in the \emph{mean}, not
+the peak: the hottest point along the chosen route is only \SI{0.01}{\celsius} cooler on
+average.
 
 \begin{table}[tbp]
 \centering
@@ -870,17 +810,7 @@ reroutes \SI{38.3}{\percent} of pair--hours at a \SI{7.1}{\percent} mean detour,
 \SI{81.1}{\percent} at \SI{46.3}{\percent} (Table~\ref{tab:routes}). Cooling grows from morning to the afternoon hours, as expected
 once solar load has accumulated, while the reroute rate barely moves with the hour
 (\SIrange{65}{70}{\percent}): the model predicts a different temperature level at 10:00 and
-16:00 but almost the same \emph{ordering} of candidates. What
-the predicted-temperature evaluation cannot say is how much of this cooling is real, and how
-much more a better candidate set would offer; Section~\ref{sec:coolest} answers both on the
-observed scene.
-
-\paragraph{Comparison with Cool Routes.}
-Cool Routes reroutes over \SI{70}{\percent} of campus trips \citep{buo2026coolroutes}. Our
-similar rate is not comparable: it costs a \SI{20}{\percent} mean detour and rests on
-\SI{70}{\metre} surface temperature rather than \SI{1}{\metre} radiant temperature. The fair comparison is the observed-surface
-result of Section~\ref{sec:coolest}: within $1.3\times$, \SI{45.6}{\percent} of our trips
-have a route at least \SI{0.5}{\celsius} cooler.
+16:00 but almost the same \emph{ordering} of candidates.
 
 \paragraph{End to end: the model searching the whole network.}
 Everything above either picks among a routing service's few candidates or searches the
@@ -908,10 +838,9 @@ obvious next step.
 \centering
 \small
 \caption{Network search on predicted heat, judged on observed heat (20 trips, mean
-cooling against the shortest path in \si{\celsius}). ``Oracle'': search on the observed
-June--July composite. ``Model, network'': the same search on the spatially held-out model's
-prediction. ``Model, service'' and ``Best service'': the model's pick and the best pick
-among the routing service's candidates.
+cooling against the shortest path in \si{\celsius}). ``Oracle'' searches the observed
+surface, ``Model, network'' the held-out model's prediction; the last two rows pick among
+the routing service's candidates.
 Source: \texttt{model\_network\_search\_summary\_every4.csv}.}
 \label{tab:modelsearch}
 \begin{tabular}{lcccc}
@@ -930,31 +859,21 @@ Model route warmer than shortest & 6/20 & 1/20 & 2/20 & 2/20 \\
 \end{table}
 
 \paragraph{Average heat versus total exposure.}
-The score compares routes by their \emph{mean} temperature, which is the right quantity for
-``which streets are cooler'' but not for ``how much heat does the walk deliver'': a longer
-walk spends more time outside. Re-judging the default-weight picks by a heat dose, length
+A longer walk spends more time outside, so the mean temperature the score uses is not the
+heat a walk delivers. Re-judging the default-weight picks by a heat dose, length
 times absolute surface temperature (the anomaly plus the median June--July scene mean,
 \SI{35.8}{\celsius}), reverses the picture. Only \SI{2.5}{\percent} of stratified and
 \SI{3.8}{\percent} of cross-stratum reroutes lower the dose; on average a reroute raises it by
 \SI{29}{\percent} and \SI{25}{\percent} (\texttt{route\_extras\_v2.csv}). Mean temperature is
 therefore a proxy for comfort along the way, not for cumulative exposure.
 
-\paragraph{Caveats.}
-The model's anomaly RMSE (\SI{3.62}{\celsius}) exceeds almost every cooling margin in
-Table~\ref{tab:routes}, so the defensible claim is that the system \emph{ranks}
-candidates, which Sections~\ref{sec:robust-results} and~\ref{sec:obsvspred} support,
-not that the per-route degree values are accurate.
-
 \subsection{Results: Olympic venues --- where the heat is, and where a route could help}
 \label{sec:venues}
 
-The route samples so far are statistical. The review asked for a concrete, policy-relevant
-set of destinations, so we take the announced LA28 competition and ceremony sites. Venue
-coordinates are resolved with the OpenRouteService geocoder rather than typed in by hand;
-of the twenty names we queried, three (Dedeaux Field, the Peacock Theater, Griffith Park)
-were rejected because the geocoder returned a place whose label did not contain the venue
-name and venues outside the ECOSTRESS box we downloaded (Long Beach, Anaheim,
-Carson, San Clemente, and the out-of-state sites) cannot be evaluated at all. That leaves
+The route samples so far are statistical, so we also take a concrete, policy-relevant set of
+destinations: the announced LA28 competition sites. Venues are geocoded with the
+OpenRouteService geocoder; three were rejected because the returned place did not match the
+venue name, and venues outside our ECOSTRESS box cannot be evaluated, leaving
 \textbf{17 venues}.
 
 \paragraph{Observed heat by venue.}
@@ -968,10 +887,8 @@ and two beaches under a marine layer.
 \begin{table}[tbp]
 \centering
 \caption{LA28 venues inside the ECOSTRESS coverage box, ranked by observed within-scene LST
-anomaly over June--July (\texttt{venue\_heat.csv}). Canopy and imperviousness are NLCD
-values within \SI{100}{\metre} of the geocoded point. $n$ is the number of June--July scenes
-covering the venue; the standard deviation is across those scenes. The ten middle venues,
-whose differences are within scene-to-scene noise, are in \texttt{venue\_heat.csv}.}
+anomaly over June--July (\texttt{venue\_heat.csv}). $n$ is the number of scenes covering the venue and SD the spread across them; the ten
+middle venues are within scene-to-scene noise.}
 \label{tab:venueheat}
 \small
 \begin{tabular}{lrrrrr}
@@ -990,13 +907,9 @@ Riviera Country Club    & 5.1 & 8.7  & 9  & $-8.60$ & 4.02 \\
 \end{tabular}
 \end{table}
 
-Two caveats belong with this table. The anomaly describes the \SI{350}{\metre} disc around
-the \emph{geocoded point}, which for a large site is one corner of it --- the Rose Bowl
-point resolves to Rose Bowl Drive, i.e.\ the parking apron rather than the field --- so the
-ranking is about the ground a spectator actually crosses, not about the stadium bowl. And
-the per-venue standard deviations are large (\SIrange{1.5}{7.2}{\celsius}), so only the
-extremes of this ranking are separated by more than scene-to-scene noise: the three hottest
-and the four coolest are robust, the middle of the table is not.
+The anomaly describes the ground around the geocoded point (for the Rose Bowl, the parking
+apron rather than the field), and per-venue standard deviations are large, so only the
+three hottest and four coolest venues are separated by more than scene-to-scene noise.
 
 \paragraph{Routing to the venues.}
 We route \num{134} trips to the venues (\num{34} from random built-up points within
@@ -1016,7 +929,7 @@ like-for-like comparison of places.
 
 \begin{figure}[tbp]
 \centering
-\includegraphics[width=\textwidth]{venues.png}
+\includegraphics[width=0.85\textwidth]{venues.png}
 \caption{(a) Observed venue heat against the cooling a router can actually reach there;
 bubble size is the share of trips rerouted, colour is mean canopy along the trips. The hot
 venues sit at the bottom right: hot, and with nothing to route around. (b) Available
@@ -1025,34 +938,22 @@ the reroute rate of each bin.}
 \label{fig:venues}
 \end{figure}
 
-Figure~\ref{fig:venues} carries the policy reading. Across the 17 venues, reachable cooling
-is \emph{uncorrelated} with how hot the venue is ($r = -0.13$): the three hottest sites
-offer \SI{0.26}{\celsius} within the cap, the three coolest \SI{0.18}{\celsius}, a
-difference of no practical consequence. What does predict reachable cooling is canopy at the
-origin ($r = 0.32$ at trip level): trips starting in neighbourhoods with over
-\SI{25}{\percent} canopy average \SI{0.69}{\celsius} reachable and reroute
-\SI{28.6}{\percent} of the time, while the \SIrange{0}{3}{\percent} canopy bin --- \num{171}
-of our \num{402} trip--hours --- averages \SI{0.15}{\celsius} and never reroutes. Only one
-venue, Pauley Pavilion on the UCLA campus, reroutes at a meaningful rate
-(\SI{25.9}{\percent} of its 27 trip--hours), and it is also the only destination whose
-approach streets are leafy.
-
-The intervention implication is therefore the opposite of what a routing paper would like
-to conclude. At Sepulveda Basin, the Rose Bowl and Dodger Stadium --- the three hottest
-venues, \SIrange{+2.9}{+5.2}{\celsius} above their scene mean, each ringed by parking --- a
-router has essentially nothing to offer, because no cooler path exists within a reasonable
-detour. Those are sites for shade infrastructure: street trees, shade sails over the
-approach walks, or reflective surfacing. Route recommendation is useful where tree canopy
-already exists and is unevenly distributed, which in this sample means the campus
-destinations, not the stadium ones.
+Figure~\ref{fig:venues} carries the policy reading. Reachable cooling is
+\emph{uncorrelated} with how hot the venue is ($r = -0.13$); what predicts it is canopy at
+the origin ($r = 0.32$): trips starting with over \SI{25}{\percent} canopy average
+\SI{0.69}{\celsius} reachable, while the \SIrange{0}{3}{\percent} canopy bin, 171 of 402
+trip--hours, averages \SI{0.15}{\celsius} and never reroutes. Only Pauley Pavilion, the one
+venue with leafy approach streets, reroutes at a meaningful rate. At the three hottest
+venues, each ringed by parking, a router has almost nothing to offer; those are sites for
+shade infrastructure such as street trees and shade sails, and route recommendation is
+useful where canopy exists but is unevenly distributed.
 %====================================================================
 \section{Conclusion}
 \label{sec:remaining}
 
 \paragraph{Contributions.}
-We asked whether free satellite and land-cover data can recommend a measurably cooler
-walking route in Los Angeles. The answer is a qualified yes, and three results support it.
-First, how the model is validated matters more than which model is used: absolute LST looks
+Free satellite and land-cover data can recommend a measurably cooler walking route in Los
+Angeles, with three qualifications. First, how the model is validated matters more than which model is used: absolute LST looks
 predictable ($R^2 \approx 0.87$) only until dates are held out, while the within-scene anomaly
 gives a modest but stable model ($R^2 = 0.348$) that picks the cooler of two locations
 \SI{72.7}{\percent} of the time. Second, that ranking carries over to whole routes: on dates
@@ -1069,8 +970,7 @@ A \SI{70}{\metre} pixel cannot see the shaded side of a street, and the satellit
 ground temperature, not what a walker feels. Our 18 dates have one overpass each, so date,
 hour and weather cannot be separated. The router lowers the \emph{mean} temperature of a
 walk, but because reroutes are longer they usually raise total heat exposure
-(Section~\ref{sec:routes}). The trip samples over-weight leafy neighbourhoods by design, and
-the venue run still used the old detour cap and minimum-cooling rule.
+(Section~\ref{sec:routes}). The venue run still used the old detour cap and minimum-cooling rule.
 
 \paragraph{Extensions.}
 A per-point shadow cost from building heights and the sun's position, used directly as a
@@ -1081,39 +981,7 @@ health-oriented router; the end-to-end network search on the venue trips; and an
 analysis of whether cooler routes are least available where canopy is lowest
 \citep{hoffman2020redlining}.
 
-%====================================================================
-\section*{Team Member Roles}
-\small
-\begin{tabular}{@{}p{0.22\textwidth}p{0.74\textwidth}@{}}
-\toprule
-\textbf{Ethan Chiu} & ECOSTRESS acquisition and quality
-filtering; data funnel analysis. \\
-\textbf{Junseo Lee} & Modelling pipeline, evaluation-split
-design, robustness experiments. \\
-\textbf{Nathan Nguyen} & Routing integration, route-level
-evaluation, demo application. \\
-\textbf{Sinchana Nama} & Land-cover processing, derived
-features, exploratory analysis and figures. \\
-\bottomrule
-\end{tabular}
-\normalsize
-
-\medskip
-\noindent All four members contributed to the problem formulation, the literature review and
-the writing of this report.
-
-%====================================================================
-\section*{Reproducibility}
-All results come from scripts in the project repository. \texttt{build\_dataset.py} builds
-the training table, \texttt{train.py} the shipped model, \texttt{experiments.py},
-\texttt{robustness.py} and \texttt{feature\_ablation.py} the model results,
-\texttt{evaluate\_routes.py} and \texttt{coolest\_routes.py} the routing results,
-\texttt{observed\_vs\_predicted.py} the satellite check, \texttt{model\_network\_search.py}
-the end-to-end search, \texttt{venues.py} the venue study and \texttt{make\_figures.py} the
-figures. Seeds, filter thresholds, feature lists and scoring weights are fixed in
-\texttt{config.yaml}.
-
-\bibliographystyle{plainnat}
+\bibliographystyle{abbrvnat}
 \bibliography{references}
 
 \end{document}
