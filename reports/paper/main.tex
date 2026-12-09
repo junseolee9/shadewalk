@@ -42,6 +42,7 @@ from Satellite Land Surface Temperature}}
 \setcounter{totalnumber}{4}
 \setcounter{topnumber}{3}
 
+\usepackage{enumitem}
 \begin{document}
 \maketitle
 
@@ -83,12 +84,10 @@ choose which streets to walk, and that choice is usually made by software that o
 at distance.
 
 \paragraph{Why this is a sustainable development problem.}
-The course frames its projects around the UN Sustainable Development Goals, and ours fits
-two of them. Goal~3 (good health and well-being) covers heat illness, which is a direct and
+The project fits two UN Sustainable Development Goals. Goal~3 (good health and well-being) covers heat illness, which is a direct and
 largely preventable harm. Goal~11 (sustainable cities and communities) asks for cities where
 walking and public transport are realistic options, and they stop being realistic when the
-walk to the bus stop is dangerously hot. Heat waves are also a climate change problem
-(Goal~13), but our system does not reduce heat; it only helps people avoid some of it. The
+walk to the bus stop is dangerously hot. The
 people who gain most are those who walk because they have no other choice, which connects
 the project back to the redlining evidence above.
 
@@ -570,23 +569,13 @@ a detour is worth taking if it cools by more than
 $\frac{w_d}{w_h}\cdot\frac{H}{D}$ degrees per unit of extra length --- at the defaults,
 \SI{0.09}{\celsius} per \SI{10}{\percent}.
 
-An earlier version normalised each criterion within the trip's own candidate set and applied
-two hard filters (a $1.3\times$ detour cap and a \SI{1}{\celsius} minimum cooling). Both
-thresholds were arbitrary and together made the weights irrelevant, so they are now off by
-default; Section~\ref{sec:routes} reports what they did.
+An earlier version also applied a $1.3\times$ detour cap and a \SI{1}{\celsius} minimum cooling; both are now off by default (Section~\ref{sec:routes}).
 
 %====================================================================
-\paragraph{One score is not the whole picture.}
-A single weighted score hides the structure of the choice, so we also report the problem in
-its multi-objective form (Section~\ref{sec:multiobjective}): the Pareto front over
-temperature, distance and canopy, the full spread out to the coolest route found
-(Section~\ref{sec:coolest}), and what each weighting selects along it.
-
 \subsection{Results: routing as a multi-objective problem}
 \label{sec:multiobjective}
 
-Reporting one weighted score per trip answers ``which route does the system return'' and
-hides ``what was the system choosing between''. Figure~\ref{fig:multiobjective} shows the
+A single weighted score hides what the system was choosing between. Figure~\ref{fig:multiobjective} shows the
 latter for all \num{240} trip--hours of the stratified and cross-stratum samples
 (\num{1086} scored ORS candidates, temperature predicted by the 20-feature model of
 Section~\ref{sec:ablation}, each trip averaged over a typical set of summer days),
@@ -912,20 +901,13 @@ apron rather than the field), and per-venue standard deviations are large, so on
 three hottest and four coolest venues are separated by more than scene-to-scene noise.
 
 \paragraph{Routing to the venues.}
-We route \num{134} trips to the venues (\num{34} from random built-up points within
-\SIrange{0.8}{3}{\kilo\metre}, \num{100} from origins across the basin to their nearest venue),
-at three hours each, with the candidate cap raised from \num{5} to \num{8}, giving
+We route \num{134} trips to the venues from origins near and across the basin, at three hours each, with the candidate cap raised from \num{5} to \num{8}, giving
 \num{7.5} candidates per trip. This run predates the removal of the hard filters and still
 applies them, so its rates compare with the filtered rate of Section~\ref{sec:routes}
 (\SI{2.8}{\percent}). \textbf{More candidates did not produce more reroutes}: \SI{1.7}{\percent}
 of trip--hours change. \SI{10.9}{\percent} have a candidate at least \SI{1}{\celsius}
 cooler, but only \SI{2.0}{\percent} have one within the $1.3\times$ cap; sampling the corridor
-harder finds longer loops, not shorter shade. On the observed June--July composite, the
-coolest venue candidate inside the cap is on average \SI{0.38}{\celsius} cooler than the
-shortest, against \SI{0.18}{\celsius} for the routing-service candidates on the 79
-network-search trips and \SI{0.59}{\celsius} for the full network search on those trips.
-The venue trips have more candidates and are different trips, so this is not a
-like-for-like comparison of places.
+harder finds longer loops, not shorter shade.
 
 \begin{figure}[tbp]
 \centering
@@ -980,6 +962,17 @@ Sentinel-2 and a full year of ECOSTRESS overpasses; a dose-based objective for a
 health-oriented router; the end-to-end network search on the venue trips; and an equity
 analysis of whether cooler routes are least available where canopy is lowest
 \citep{hoffman2020redlining}.
+
+%====================================================================
+\section*{Team Member Roles}
+\begin{description}[leftmargin=0pt, itemsep=0pt]
+  \item[Ethan Chiu:] ECOSTRESS acquisition and quality filtering; data funnel analysis.
+  \item[Junseo Lee:] modelling pipeline, evaluation-split design, robustness experiments.
+  \item[Nathan Nguyen:] routing integration, route-level evaluation, demo application.
+  \item[Sinchana Nama:] land-cover processing, derived features, exploratory analysis and figures.
+\end{description}
+All four members contributed to the proposal, the mid report, the final presentation, the
+literature review and the writing of this report.
 
 \bibliographystyle{abbrvnat}
 \bibliography{references}
