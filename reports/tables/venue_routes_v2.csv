@@ -1,0 +1,403 @@
+pair,kind,venue,hour,n_candidates,n_eligible,mean_canopy_100m,straight_km,shortest_m,chosen_m,detour_pct,mean_drop_c,shade_gain_pct,changed,best_available_drop_c,best_eligible_drop_c
+0,near-venue,Los Angeles Memorial Coliseum,10,8,8,1.57,2.661,3444,3754,9.01,0.025,1.168,True,0.073,0.073
+0,near-venue,Los Angeles Memorial Coliseum,13,8,8,1.57,2.661,3444,3754,9.01,0.152,1.168,True,0.152,0.152
+0,near-venue,Los Angeles Memorial Coliseum,16,8,8,1.57,2.661,3444,3754,9.01,0.16,1.168,True,0.16,0.16
+1,near-venue,Los Angeles Memorial Coliseum,10,8,8,2.22,1.81,2373,2565,8.1,0.247,0.55,True,0.247,0.247
+1,near-venue,Los Angeles Memorial Coliseum,13,8,8,2.22,1.81,2373,2565,8.1,0.184,0.55,True,0.184,0.184
+1,near-venue,Los Angeles Memorial Coliseum,16,8,8,2.22,1.81,2373,2565,8.1,0.18,0.55,True,0.18,0.18
+2,near-venue,BMO Stadium Los Angeles,10,8,8,0.0,1.085,1304,1570,20.42,0.4,1.63,True,0.4,0.4
+2,near-venue,BMO Stadium Los Angeles,13,8,8,0.0,1.085,1304,1570,20.42,0.136,1.63,True,0.136,0.136
+2,near-venue,BMO Stadium Los Angeles,16,8,8,0.0,1.085,1304,1402,7.47,0.134,1.111,True,0.134,0.134
+3,near-venue,BMO Stadium Los Angeles,10,8,8,1.1,0.978,1425,2290,60.64,1.348,0.829,True,1.348,1.348
+3,near-venue,BMO Stadium Los Angeles,13,8,8,1.1,0.978,1425,2290,60.64,1.042,0.829,True,1.042,1.042
+3,near-venue,BMO Stadium Los Angeles,16,8,8,1.1,0.978,1425,2290,60.64,1.241,0.829,True,1.241,1.241
+4,near-venue,Galen Center Los Angeles,10,8,8,5.33,2.485,2906,2915,0.29,0.013,2.065,True,0.098,0.098
+4,near-venue,Galen Center Los Angeles,13,8,8,5.33,2.485,2906,2915,0.29,0.05,2.065,True,0.144,0.144
+4,near-venue,Galen Center Los Angeles,16,8,8,5.33,2.485,2906,2915,0.29,0.054,2.065,True,0.166,0.166
+5,near-venue,Galen Center Los Angeles,10,8,8,0.43,2.137,2561,3154,23.12,0.418,0.746,True,0.475,0.475
+5,near-venue,Galen Center Los Angeles,13,8,8,0.43,2.137,2561,2971,15.99,0.169,0.825,True,0.276,0.276
+5,near-venue,Galen Center Los Angeles,16,8,8,0.43,2.137,2561,3154,23.12,0.273,0.746,True,0.343,0.343
+6,near-venue,Crypto.com Arena Los Angeles,10,8,8,0.53,1.589,2165,2335,7.87,0.109,0.0,True,0.109,0.109
+6,near-venue,Crypto.com Arena Los Angeles,13,8,8,0.53,1.589,2165,2335,7.87,0.434,0.0,True,0.461,0.461
+6,near-venue,Crypto.com Arena Los Angeles,16,8,8,0.53,1.589,2165,2335,7.87,0.376,0.0,True,0.382,0.382
+7,near-venue,Crypto.com Arena Los Angeles,10,8,8,0.2,2.241,2743,2743,0.0,0.0,0.0,False,0.38,0.38
+7,near-venue,Crypto.com Arena Los Angeles,13,8,8,0.2,2.241,2743,3604,31.39,0.799,-0.948,True,0.799,0.799
+7,near-venue,Crypto.com Arena Los Angeles,16,8,8,0.2,2.241,2743,3604,31.39,1.112,-0.948,True,1.112,1.112
+8,near-venue,Los Angeles Convention Center,10,8,8,0.61,2.1,2852,3122,9.47,0.262,1.179,True,0.282,0.282
+8,near-venue,Los Angeles Convention Center,13,8,8,0.61,2.1,2852,3122,9.47,0.187,1.179,True,0.187,0.187
+8,near-venue,Los Angeles Convention Center,16,8,8,0.61,2.1,2852,3122,9.47,0.158,1.179,True,0.158,0.158
+9,near-venue,Los Angeles Convention Center,10,8,8,0.0,1.621,2182,2462,12.84,0.243,0.565,True,0.243,0.243
+9,near-venue,Los Angeles Convention Center,13,8,8,0.0,1.621,2182,2462,12.84,0.437,0.565,True,0.437,0.437
+9,near-venue,Los Angeles Convention Center,16,8,8,0.0,1.621,2182,2462,12.84,0.644,0.565,True,0.644,0.644
+10,near-venue,Dodger Stadium Los Angeles,10,7,7,2.63,2.755,5519,6404,16.04,0.191,0.33,True,0.191,0.191
+10,near-venue,Dodger Stadium Los Angeles,13,7,7,2.63,2.755,5519,6404,16.04,0.435,0.33,True,0.548,0.548
+10,near-venue,Dodger Stadium Los Angeles,16,7,7,2.63,2.755,5519,7272,31.78,0.674,0.266,True,0.674,0.674
+11,near-venue,Dodger Stadium Los Angeles,10,8,8,0.78,1.485,2989,3060,2.38,0.016,0.184,True,0.016,0.016
+11,near-venue,Dodger Stadium Los Angeles,13,8,8,0.78,1.485,2989,3060,2.38,0.238,0.184,True,0.238,0.238
+11,near-venue,Dodger Stadium Los Angeles,16,8,8,0.78,1.485,2989,3060,2.38,0.397,0.184,True,0.397,0.397
+12,near-venue,SoFi Stadium Inglewood,10,8,8,0.82,1.549,2111,2111,0.0,0.0,0.0,False,0.27,0.27
+12,near-venue,SoFi Stadium Inglewood,13,8,8,0.82,1.549,2111,2111,0.0,0.0,0.0,False,0.216,0.216
+12,near-venue,SoFi Stadium Inglewood,16,8,8,0.82,1.549,2111,2111,0.0,0.0,0.0,False,0.157,0.157
+13,near-venue,SoFi Stadium Inglewood,10,8,8,0.61,1.173,1724,1819,5.5,0.059,0.864,True,0.174,0.174
+13,near-venue,SoFi Stadium Inglewood,13,8,8,0.61,1.173,1724,1819,5.5,-0.013,0.864,True,0.008,0.008
+13,near-venue,SoFi Stadium Inglewood,16,8,8,0.61,1.173,1724,1819,5.5,-0.014,0.864,True,0.001,0.001
+14,near-venue,Intuit Dome Inglewood,10,8,8,1.57,1.034,1430,1430,0.01,0.012,0.426,True,0.055,0.055
+14,near-venue,Intuit Dome Inglewood,13,8,8,1.57,1.034,1430,1430,0.01,0.048,0.426,True,0.048,0.048
+14,near-venue,Intuit Dome Inglewood,16,8,8,1.57,1.034,1430,1430,0.01,0.058,0.426,True,0.058,0.058
+15,near-venue,Intuit Dome Inglewood,10,8,8,1.33,2.958,4236,4238,0.05,0.063,0.577,True,0.084,0.084
+15,near-venue,Intuit Dome Inglewood,13,8,8,1.33,2.958,4236,4238,0.05,0.105,0.577,True,0.105,0.105
+15,near-venue,Intuit Dome Inglewood,16,8,8,1.33,2.958,4236,4238,0.05,0.083,0.577,True,0.083,0.083
+16,near-venue,Kia Forum Inglewood,10,8,8,4.73,1.449,1862,1862,0.0,0.0,0.0,False,0.0,0.0
+16,near-venue,Kia Forum Inglewood,13,8,8,4.73,1.449,1862,2691,44.56,0.612,3.393,True,0.612,0.612
+16,near-venue,Kia Forum Inglewood,16,8,8,4.73,1.449,1862,2691,44.56,0.727,3.393,True,0.727,0.727
+17,near-venue,Kia Forum Inglewood,10,8,8,3.39,2.771,3357,5005,49.11,0.332,2.473,True,0.413,0.413
+17,near-venue,Kia Forum Inglewood,13,8,8,3.39,2.771,3357,3570,6.36,-0.049,0.527,True,0.023,0.023
+17,near-venue,Kia Forum Inglewood,16,8,8,3.39,2.771,3357,5005,49.11,-0.009,2.473,True,0.067,0.067
+18,near-venue,Rose Bowl Pasadena,10,7,7,5.61,1.098,1196,1605,34.19,0.41,8.09,True,0.539,0.539
+18,near-venue,Rose Bowl Pasadena,13,7,7,5.61,1.098,1196,1605,34.19,0.67,8.09,True,1.117,1.117
+18,near-venue,Rose Bowl Pasadena,16,7,7,5.61,1.098,1196,1605,34.19,0.641,8.09,True,0.906,0.906
+19,near-venue,Rose Bowl Pasadena,10,7,7,9.41,2.01,2822,3592,27.26,0.061,1.36,True,0.227,0.227
+19,near-venue,Rose Bowl Pasadena,13,7,7,9.41,2.01,2822,3592,27.26,0.027,1.36,True,0.384,0.384
+19,near-venue,Rose Bowl Pasadena,16,7,7,9.41,2.01,2822,3592,27.26,-0.0,1.36,True,0.274,0.274
+20,near-venue,Pauley Pavilion Los Angeles,10,7,7,18.67,1.149,1438,1438,0.0,0.0,0.0,False,0.729,0.729
+20,near-venue,Pauley Pavilion Los Angeles,13,7,7,18.67,1.149,1438,1438,0.0,0.0,0.0,False,0.26,0.26
+20,near-venue,Pauley Pavilion Los Angeles,16,7,7,18.67,1.149,1438,1438,0.0,0.0,0.0,False,0.341,0.341
+21,near-venue,Pauley Pavilion Los Angeles,10,8,8,26.51,1.56,2182,2903,33.02,2.809,10.399,True,2.809,2.809
+21,near-venue,Pauley Pavilion Los Angeles,13,8,8,26.51,1.56,2182,2903,33.02,2.286,10.399,True,2.286,2.286
+21,near-venue,Pauley Pavilion Los Angeles,16,8,8,26.51,1.56,2182,2903,33.02,2.34,10.399,True,2.34,2.34
+22,near-venue,Drake Stadium UCLA Los Angeles,10,6,6,16.61,0.816,1788,1790,0.07,0.022,2.306,True,0.024,0.024
+22,near-venue,Drake Stadium UCLA Los Angeles,13,6,6,16.61,0.816,1788,1790,0.07,-0.031,2.306,True,0.0,0.0
+22,near-venue,Drake Stadium UCLA Los Angeles,16,6,6,16.61,0.816,1788,1790,0.07,0.009,2.306,True,0.009,0.009
+23,near-venue,Drake Stadium UCLA Los Angeles,10,8,8,20.82,2.353,3690,5547,50.3,1.819,2.619,True,1.971,1.971
+23,near-venue,Drake Stadium UCLA Los Angeles,13,8,8,20.82,2.353,3690,6712,81.88,1.778,2.717,True,1.778,1.778
+23,near-venue,Drake Stadium UCLA Los Angeles,16,8,8,20.82,2.353,3690,6712,81.88,1.761,2.717,True,1.761,1.761
+24,near-venue,Riviera Country Club Pacific Palisades,10,8,8,30.69,1.602,2521,3355,33.09,-0.557,7.866,True,0.246,0.246
+24,near-venue,Riviera Country Club Pacific Palisades,13,8,8,30.69,1.602,2521,3355,33.09,0.203,7.866,True,0.3,0.3
+24,near-venue,Riviera Country Club Pacific Palisades,16,8,8,30.69,1.602,2521,3355,33.09,0.454,7.866,True,0.454,0.454
+25,near-venue,Riviera Country Club Pacific Palisades,10,8,8,10.41,2.453,4615,5086,10.21,-0.137,3.012,True,0.537,0.537
+25,near-venue,Riviera Country Club Pacific Palisades,13,8,8,10.41,2.453,4615,5086,10.21,-0.013,3.012,True,0.157,0.157
+25,near-venue,Riviera Country Club Pacific Palisades,16,8,8,10.41,2.453,4615,5086,10.21,-0.046,3.012,True,0.146,0.146
+26,near-venue,Sepulveda Basin Recreation Area Los Angeles,10,8,8,3.35,1.746,1950,2235,14.61,0.44,1.235,True,0.44,0.44
+26,near-venue,Sepulveda Basin Recreation Area Los Angeles,13,8,8,3.35,1.746,1950,2235,14.61,0.57,1.235,True,0.57,0.57
+26,near-venue,Sepulveda Basin Recreation Area Los Angeles,16,8,8,3.35,1.746,1950,2235,14.61,1.09,1.235,True,1.09,1.09
+27,near-venue,Sepulveda Basin Recreation Area Los Angeles,10,5,5,0.0,1.035,1640,2122,29.34,0.37,3.217,True,0.37,0.37
+27,near-venue,Sepulveda Basin Recreation Area Los Angeles,13,5,5,0.0,1.035,1640,2122,29.34,0.174,3.217,True,0.174,0.174
+27,near-venue,Sepulveda Basin Recreation Area Los Angeles,16,5,5,0.0,1.035,1640,2122,29.34,0.201,3.217,True,0.201,0.201
+28,near-venue,Santa Monica Beach,10,8,8,2.0,1.75,2090,2315,10.79,0.815,-2.18,True,1.074,1.074
+28,near-venue,Santa Monica Beach,13,8,8,2.0,1.75,2090,2090,0.0,0.0,0.0,False,0.157,0.157
+28,near-venue,Santa Monica Beach,16,8,8,2.0,1.75,2090,2090,0.0,0.0,0.0,False,0.288,0.288
+29,near-venue,Santa Monica Beach,10,8,8,1.0,2.252,2494,2866,14.91,0.551,-0.497,True,1.28,1.28
+29,near-venue,Santa Monica Beach,13,8,8,1.0,2.252,2494,2494,0.0,0.0,0.0,False,0.038,0.038
+29,near-venue,Santa Monica Beach,16,8,8,1.0,2.252,2494,2494,0.0,0.0,0.0,False,0.372,0.372
+30,near-venue,Venice Beach Los Angeles,10,8,8,1.33,1.818,2273,2273,0.0,0.0,0.0,False,0.075,0.075
+30,near-venue,Venice Beach Los Angeles,13,8,8,1.33,1.818,2273,2273,0.0,0.0,0.0,False,0.158,0.158
+30,near-venue,Venice Beach Los Angeles,16,8,8,1.33,1.818,2273,2273,0.0,0.0,0.0,False,0.14,0.14
+31,near-venue,Venice Beach Los Angeles,10,8,8,6.65,2.046,2625,3150,19.98,0.366,3.092,True,0.386,0.386
+31,near-venue,Venice Beach Los Angeles,13,8,8,6.65,2.046,2625,2659,1.31,-0.022,2.757,True,0.017,0.017
+31,near-venue,Venice Beach Los Angeles,16,8,8,6.65,2.046,2625,2659,1.31,0.022,2.757,True,0.381,0.381
+32,near-venue,Exposition Park Los Angeles,10,8,8,5.65,2.829,3832,4527,18.14,0.252,1.796,True,0.252,0.252
+32,near-venue,Exposition Park Los Angeles,13,8,8,5.65,2.829,3832,4527,18.14,0.263,1.796,True,0.263,0.263
+32,near-venue,Exposition Park Los Angeles,16,8,8,5.65,2.829,3832,4527,18.14,0.234,1.796,True,0.234,0.234
+33,near-venue,Exposition Park Los Angeles,10,7,7,1.31,2.277,2821,3247,15.11,0.199,0.908,True,0.203,0.203
+33,near-venue,Exposition Park Los Angeles,13,7,7,1.31,2.277,2821,3642,29.09,0.235,1.44,True,0.235,0.235
+33,near-venue,Exposition Park Los Angeles,16,7,7,1.31,2.277,2821,3642,29.09,0.233,1.44,True,0.233,0.233
+34,sampled-origin,Intuit Dome Inglewood,10,6,6,1.16,1.031,1644,1644,0.0,0.0,0.0,False,0.102,0.102
+34,sampled-origin,Intuit Dome Inglewood,13,6,6,1.16,1.031,1644,1800,9.5,0.043,0.374,True,0.043,0.043
+34,sampled-origin,Intuit Dome Inglewood,16,6,6,1.16,1.031,1644,1800,9.5,0.027,0.374,True,0.031,0.031
+35,sampled-origin,BMO Stadium Los Angeles,10,8,8,0.0,2.829,3614,5351,48.06,0.344,0.623,True,0.344,0.344
+35,sampled-origin,BMO Stadium Los Angeles,13,8,8,0.0,2.829,3614,3615,0.03,0.024,0.135,True,0.143,0.143
+35,sampled-origin,BMO Stadium Los Angeles,16,8,8,0.0,2.829,3614,3615,0.03,0.02,0.135,True,0.135,0.135
+36,sampled-origin,Rose Bowl Pasadena,10,8,8,3.98,2.898,4000,4506,12.66,0.548,2.931,True,0.548,0.548
+36,sampled-origin,Rose Bowl Pasadena,13,8,8,3.98,2.898,4000,4506,12.66,0.565,2.931,True,0.565,0.565
+36,sampled-origin,Rose Bowl Pasadena,16,8,8,3.98,2.898,4000,4506,12.66,0.406,2.931,True,0.406,0.406
+37,sampled-origin,Drake Stadium UCLA Los Angeles,10,5,5,33.47,2.064,3070,3088,0.58,-0.002,1.611,True,0.584,0.584
+37,sampled-origin,Drake Stadium UCLA Los Angeles,13,5,5,33.47,2.064,3070,3088,0.58,0.194,1.611,True,0.529,0.529
+37,sampled-origin,Drake Stadium UCLA Los Angeles,16,5,5,33.47,2.064,3070,3088,0.58,0.206,1.611,True,0.648,0.648
+38,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,3.9,1.887,2438,2438,0.0,0.0,0.0,False,0.045,0.045
+38,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,3.9,1.887,2438,2438,0.0,0.0,0.0,False,0.038,0.038
+38,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,3.9,1.887,2438,2612,7.12,0.076,-0.015,True,0.126,0.126
+39,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.43,2.795,3272,3272,0.0,0.0,0.0,False,0.151,0.151
+39,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.43,2.795,3272,4781,46.12,0.643,0.179,True,0.643,0.643
+39,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.43,2.795,3272,4781,46.12,0.682,0.179,True,0.682,0.682
+40,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,1.51,1.129,1394,1702,22.06,-0.01,1.206,True,0.005,0.005
+40,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,1.51,1.129,1394,1437,3.05,0.059,-0.13,True,0.059,0.059
+40,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,1.51,1.129,1394,1456,4.38,0.039,0.087,True,0.119,0.119
+41,sampled-origin,Dodger Stadium Los Angeles,10,5,5,0.0,1.429,3712,5542,49.29,0.859,4.258,True,0.859,0.859
+41,sampled-origin,Dodger Stadium Los Angeles,13,5,5,0.0,1.429,3712,5542,49.29,1.439,4.258,True,1.439,1.439
+41,sampled-origin,Dodger Stadium Los Angeles,16,5,5,0.0,1.429,3712,5542,49.29,1.505,4.258,True,1.505,1.505
+42,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.94,2.413,3433,3464,0.89,0.106,1.241,True,0.106,0.106
+42,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.94,2.413,3433,3511,2.26,0.082,1.296,True,0.082,0.082
+42,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.94,2.413,3433,3464,0.89,-0.027,1.241,True,0.014,0.014
+43,sampled-origin,Pauley Pavilion Los Angeles,10,8,8,1.33,2.684,3403,5341,56.94,0.092,7.234,True,0.092,0.092
+43,sampled-origin,Pauley Pavilion Los Angeles,13,8,8,1.33,2.684,3403,5341,56.94,0.844,7.234,True,0.844,0.844
+43,sampled-origin,Pauley Pavilion Los Angeles,16,8,8,1.33,2.684,3403,5341,56.94,0.769,7.234,True,0.769,0.769
+44,sampled-origin,Intuit Dome Inglewood,10,8,8,3.35,2.078,3150,3265,3.66,0.048,0.604,True,0.09,0.09
+44,sampled-origin,Intuit Dome Inglewood,13,8,8,3.35,2.078,3150,3265,3.66,0.031,0.604,True,0.055,0.055
+44,sampled-origin,Intuit Dome Inglewood,16,8,8,3.35,2.078,3150,3265,3.66,0.05,0.604,True,0.123,0.123
+45,sampled-origin,Venice Beach Los Angeles,10,8,8,2.31,1.811,2190,2324,6.09,0.274,2.371,True,0.274,0.274
+45,sampled-origin,Venice Beach Los Angeles,13,8,8,2.31,1.811,2190,2324,6.09,-0.087,2.371,True,0.191,0.191
+45,sampled-origin,Venice Beach Los Angeles,16,8,8,2.31,1.811,2190,2324,6.09,-0.046,2.371,True,0.584,0.584
+46,sampled-origin,Galen Center Los Angeles,10,8,8,0.59,1.268,1488,1488,0.0,0.0,0.0,False,0.179,0.179
+46,sampled-origin,Galen Center Los Angeles,13,8,8,0.59,1.268,1488,1495,0.5,0.007,-0.007,True,0.101,0.101
+46,sampled-origin,Galen Center Los Angeles,16,8,8,0.59,1.268,1488,1488,0.0,0.0,0.0,False,0.04,0.04
+47,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.0,1.875,2228,2326,4.42,0.297,0.0,True,0.337,0.337
+47,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.0,1.875,2228,2326,4.42,0.841,0.0,True,0.841,0.841
+47,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.0,1.875,2228,2326,4.42,0.987,0.0,True,0.987,0.987
+48,sampled-origin,Venice Beach Los Angeles,10,8,8,4.69,1.497,2076,2081,0.23,0.014,0.186,True,0.014,0.014
+48,sampled-origin,Venice Beach Los Angeles,13,8,8,4.69,1.497,2076,2081,0.23,0.009,0.186,True,0.125,0.125
+48,sampled-origin,Venice Beach Los Angeles,16,8,8,4.69,1.497,2076,2081,0.23,-0.002,0.186,True,0.122,0.122
+49,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,8,8,6.82,2.726,3353,3985,18.85,0.157,0.564,True,0.157,0.157
+49,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,8,8,6.82,2.726,3353,3985,18.85,0.146,0.564,True,0.146,0.146
+49,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,8,8,6.82,2.726,3353,3985,18.85,0.152,0.564,True,0.152,0.152
+50,sampled-origin,Intuit Dome Inglewood,10,8,8,0.43,2.875,3387,3387,0.0,0.0,0.0,False,0.147,0.147
+50,sampled-origin,Intuit Dome Inglewood,13,8,8,0.43,2.875,3387,4127,21.85,0.081,1.03,True,0.175,0.175
+50,sampled-origin,Intuit Dome Inglewood,16,8,8,0.43,2.875,3387,4127,21.85,0.049,1.03,True,0.155,0.155
+51,sampled-origin,Intuit Dome Inglewood,10,7,7,4.51,2.476,3733,4110,10.11,0.094,1.059,True,0.231,0.231
+51,sampled-origin,Intuit Dome Inglewood,13,7,7,4.51,2.476,3733,4110,10.11,0.216,1.059,True,0.216,0.216
+51,sampled-origin,Intuit Dome Inglewood,16,7,7,4.51,2.476,3733,4110,10.11,0.239,1.059,True,0.239,0.239
+52,sampled-origin,Kia Forum Inglewood,10,8,8,0.61,2.445,2953,3743,26.75,0.179,0.93,True,0.311,0.311
+52,sampled-origin,Kia Forum Inglewood,13,8,8,0.61,2.445,2953,4701,59.18,0.355,3.573,True,0.355,0.355
+52,sampled-origin,Kia Forum Inglewood,16,8,8,0.61,2.445,2953,4701,59.18,0.451,3.573,True,0.451,0.451
+53,sampled-origin,Pauley Pavilion Los Angeles,10,8,8,16.57,2.019,2368,2478,4.64,0.233,1.387,True,0.421,0.421
+53,sampled-origin,Pauley Pavilion Los Angeles,13,8,8,16.57,2.019,2368,2478,4.64,0.08,1.387,True,0.213,0.213
+53,sampled-origin,Pauley Pavilion Los Angeles,16,8,8,16.57,2.019,2368,2478,4.64,0.054,1.387,True,0.251,0.251
+54,sampled-origin,Galen Center Los Angeles,10,8,8,2.1,0.814,1062,1226,15.38,0.006,3.032,True,0.006,0.006
+54,sampled-origin,Galen Center Los Angeles,13,8,8,2.1,0.814,1062,1226,15.38,0.069,3.032,True,0.069,0.069
+54,sampled-origin,Galen Center Los Angeles,16,8,8,2.1,0.814,1062,1226,15.38,0.052,3.032,True,0.052,0.052
+55,sampled-origin,Dodger Stadium Los Angeles,10,8,8,0.0,2.269,3919,3919,0.0,0.0,0.0,False,0.012,0.012
+55,sampled-origin,Dodger Stadium Los Angeles,13,8,8,0.0,2.269,3919,3919,0.0,0.0,0.0,False,0.176,0.176
+55,sampled-origin,Dodger Stadium Los Angeles,16,8,8,0.0,2.269,3919,4267,8.87,0.105,0.074,True,0.204,0.204
+56,sampled-origin,Dodger Stadium Los Angeles,10,7,7,1.55,1.485,1942,2776,42.99,0.429,4.098,True,0.429,0.429
+56,sampled-origin,Dodger Stadium Los Angeles,13,7,7,1.55,1.485,1942,2776,42.99,0.391,4.098,True,0.391,0.391
+56,sampled-origin,Dodger Stadium Los Angeles,16,7,7,1.55,1.485,1942,2776,42.99,0.377,4.098,True,0.377,0.377
+57,sampled-origin,Los Angeles Convention Center,10,8,8,1.51,1.129,1427,1427,0.0,0.0,0.0,False,0.103,0.103
+57,sampled-origin,Los Angeles Convention Center,13,8,8,1.51,1.129,1427,1427,0.0,0.0,0.0,False,0.488,0.488
+57,sampled-origin,Los Angeles Convention Center,16,8,8,1.51,1.129,1427,1427,0.0,0.0,0.0,False,0.679,0.679
+58,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,5,5,0.2,1.148,1700,2589,52.28,0.314,2.97,True,0.314,0.314
+58,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,5,5,0.2,1.148,1700,2589,52.28,0.157,2.97,True,0.157,0.157
+58,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,5,5,0.2,1.148,1700,2589,52.28,0.131,2.97,True,0.131,0.131
+59,sampled-origin,Pauley Pavilion Los Angeles,10,7,7,1.49,2.799,3589,5723,59.45,1.114,8.124,True,1.114,1.114
+59,sampled-origin,Pauley Pavilion Los Angeles,13,7,7,1.49,2.799,3589,5723,59.45,0.935,8.124,True,0.935,0.935
+59,sampled-origin,Pauley Pavilion Los Angeles,16,7,7,1.49,2.799,3589,5723,59.45,0.911,8.124,True,0.911,0.911
+60,sampled-origin,Venice Beach Los Angeles,10,8,8,0.0,2.618,3199,3281,2.56,0.215,2.161,True,0.216,0.216
+60,sampled-origin,Venice Beach Los Angeles,13,8,8,0.0,2.618,3199,3281,2.56,-0.026,2.161,True,0.185,0.185
+60,sampled-origin,Venice Beach Los Angeles,16,8,8,0.0,2.618,3199,3281,2.56,0.013,2.161,True,0.183,0.183
+61,sampled-origin,Rose Bowl Pasadena,10,7,7,10.51,1.146,1297,1354,4.44,0.409,2.768,True,0.538,0.538
+61,sampled-origin,Rose Bowl Pasadena,13,7,7,10.51,1.146,1297,1354,4.44,1.055,2.768,True,1.113,1.113
+61,sampled-origin,Rose Bowl Pasadena,16,7,7,10.51,1.146,1297,1354,4.44,0.866,2.768,True,0.912,0.912
+62,sampled-origin,Venice Beach Los Angeles,10,8,8,9.55,2.286,2738,2970,8.51,0.007,1.425,True,0.073,0.073
+62,sampled-origin,Venice Beach Los Angeles,13,8,8,9.55,2.286,2738,2970,8.51,0.1,1.425,True,0.1,0.1
+62,sampled-origin,Venice Beach Los Angeles,16,8,8,9.55,2.286,2738,2970,8.51,0.385,1.425,True,0.385,0.385
+63,sampled-origin,Dodger Stadium Los Angeles,10,8,8,0.0,2.966,4773,4884,2.34,0.05,0.547,True,0.076,0.076
+63,sampled-origin,Dodger Stadium Los Angeles,13,8,8,0.0,2.966,4773,4884,2.34,0.353,0.547,True,0.441,0.441
+63,sampled-origin,Dodger Stadium Los Angeles,16,8,8,0.0,2.966,4773,4884,2.34,0.466,0.547,True,0.587,0.587
+64,sampled-origin,Dodger Stadium Los Angeles,10,8,8,2.49,1.829,3406,3406,0.0,0.0,0.0,False,0.03,0.03
+64,sampled-origin,Dodger Stadium Los Angeles,13,8,8,2.49,1.829,3406,3408,0.05,0.262,-0.753,True,0.262,0.262
+64,sampled-origin,Dodger Stadium Los Angeles,16,8,8,2.49,1.829,3406,3408,0.05,0.286,-0.753,True,0.286,0.286
+65,sampled-origin,Dodger Stadium Los Angeles,10,8,8,0.65,2.662,5438,5838,7.36,0.143,0.411,True,0.143,0.143
+65,sampled-origin,Dodger Stadium Los Angeles,13,8,8,0.65,2.662,5438,5838,7.36,0.418,0.411,True,0.418,0.418
+65,sampled-origin,Dodger Stadium Los Angeles,16,8,8,0.65,2.662,5438,5838,7.36,0.453,0.411,True,0.453,0.453
+66,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.86,2.804,3543,3671,3.61,0.275,0.155,True,0.275,0.275
+66,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.86,2.804,3543,3671,3.61,0.646,0.155,True,0.646,0.646
+66,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.86,2.804,3543,3671,3.61,0.913,0.155,True,0.913,0.913
+67,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.43,2.928,3242,3410,5.2,0.098,0.0,True,0.148,0.148
+67,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.43,2.928,3242,3410,5.2,0.455,0.0,True,0.628,0.628
+67,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.43,2.928,3242,3410,5.2,0.496,0.0,True,0.68,0.68
+68,sampled-origin,Rose Bowl Pasadena,10,7,7,16.33,2.931,5478,8198,49.66,1.15,9.511,True,1.318,1.318
+68,sampled-origin,Rose Bowl Pasadena,13,7,7,16.33,2.931,5478,9711,77.28,3.197,9.698,True,3.197,3.197
+68,sampled-origin,Rose Bowl Pasadena,16,7,7,16.33,2.931,5478,9711,77.28,2.673,9.698,True,2.673,2.673
+69,sampled-origin,Kia Forum Inglewood,10,5,5,0.0,2.311,3080,4127,34.0,0.626,1.883,True,0.626,0.626
+69,sampled-origin,Kia Forum Inglewood,13,5,5,0.0,2.311,3080,5288,71.7,0.801,1.466,True,0.801,0.801
+69,sampled-origin,Kia Forum Inglewood,16,5,5,0.0,2.311,3080,5288,71.7,0.967,1.466,True,0.967,0.967
+70,sampled-origin,Galen Center Los Angeles,10,8,8,0.0,0.981,1038,1265,21.82,0.016,1.049,True,0.085,0.085
+70,sampled-origin,Galen Center Los Angeles,13,8,8,0.0,0.981,1038,1265,21.82,0.062,1.049,True,0.062,0.062
+70,sampled-origin,Galen Center Los Angeles,16,8,8,0.0,0.981,1038,1265,21.82,0.011,1.049,True,0.011,0.011
+71,sampled-origin,Pauley Pavilion Los Angeles,10,7,7,11.84,1.766,2058,2058,0.0,0.0,0.0,False,0.259,0.259
+71,sampled-origin,Pauley Pavilion Los Angeles,13,7,7,11.84,1.766,2058,2058,0.0,0.0,0.0,False,0.427,0.427
+71,sampled-origin,Pauley Pavilion Los Angeles,16,7,7,11.84,1.766,2058,2058,0.0,0.0,0.0,False,0.42,0.42
+72,sampled-origin,Pauley Pavilion Los Angeles,10,8,8,26.9,1.7,2513,2920,16.2,2.195,7.142,True,2.341,2.341
+72,sampled-origin,Pauley Pavilion Los Angeles,13,8,8,26.9,1.7,2513,2920,16.2,1.878,7.142,True,2.231,2.231
+72,sampled-origin,Pauley Pavilion Los Angeles,16,8,8,26.9,1.7,2513,2920,16.2,1.907,7.142,True,2.228,2.228
+73,sampled-origin,Pauley Pavilion Los Angeles,10,8,8,14.84,2.531,3825,5046,31.95,2.829,11.372,True,2.829,2.829
+73,sampled-origin,Pauley Pavilion Los Angeles,13,8,8,14.84,2.531,3825,5046,31.95,2.397,11.372,True,2.397,2.397
+73,sampled-origin,Pauley Pavilion Los Angeles,16,8,8,14.84,2.531,3825,5046,31.95,2.479,11.372,True,2.479,2.479
+74,sampled-origin,Riviera Country Club Pacific Palisades,10,7,7,35.41,1.143,2501,3322,32.84,0.363,0.235,True,0.55,0.55
+74,sampled-origin,Riviera Country Club Pacific Palisades,13,7,7,35.41,1.143,2501,2501,0.0,0.0,0.0,False,0.091,0.091
+74,sampled-origin,Riviera Country Club Pacific Palisades,16,7,7,35.41,1.143,2501,2501,0.0,0.0,0.0,False,0.0,0.0
+75,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.0,2.793,3631,3862,6.36,0.327,0.171,True,0.362,0.362
+75,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.0,2.793,3631,4230,16.49,1.131,0.165,True,1.131,1.131
+75,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.0,2.793,3631,4230,16.49,1.271,0.165,True,1.271,1.271
+76,sampled-origin,Riviera Country Club Pacific Palisades,10,8,8,1.47,2.773,5000,5000,0.0,0.0,0.0,False,0.547,0.547
+76,sampled-origin,Riviera Country Club Pacific Palisades,13,8,8,1.47,2.773,5000,5878,17.56,0.1,0.898,True,0.1,0.1
+76,sampled-origin,Riviera Country Club Pacific Palisades,16,8,8,1.47,2.773,5000,5878,17.56,0.078,0.898,True,0.078,0.078
+77,sampled-origin,Dodger Stadium Los Angeles,10,8,8,1.31,2.569,4832,4832,0.0,0.0,0.0,False,0.033,0.033
+77,sampled-origin,Dodger Stadium Los Angeles,13,8,8,1.31,2.569,4832,4832,0.0,0.0,0.0,False,0.095,0.095
+77,sampled-origin,Dodger Stadium Los Angeles,16,8,8,1.31,2.569,4832,4832,0.0,0.0,0.0,False,0.128,0.128
+78,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,6,6,4.98,0.82,1771,2067,16.73,0.47,4.371,True,0.47,0.47
+78,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,6,6,4.98,0.82,1771,2067,16.73,0.205,4.371,True,0.205,0.205
+78,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,6,6,4.98,0.82,1771,2067,16.73,0.433,4.371,True,0.434,0.434
+79,sampled-origin,Kia Forum Inglewood,10,8,8,2.2,1.964,2355,3342,41.93,0.264,1.114,True,0.264,0.264
+79,sampled-origin,Kia Forum Inglewood,13,8,8,2.2,1.964,2355,2355,0.0,0.0,0.0,False,0.121,0.121
+79,sampled-origin,Kia Forum Inglewood,16,8,8,2.2,1.964,2355,2355,0.0,0.0,0.0,False,0.169,0.169
+80,sampled-origin,Santa Monica Beach,10,8,8,0.8,1.79,1863,3517,88.82,1.375,2.245,True,1.375,1.375
+80,sampled-origin,Santa Monica Beach,13,8,8,0.8,1.79,1863,2087,12.05,0.165,4.321,True,0.269,0.269
+80,sampled-origin,Santa Monica Beach,16,8,8,0.8,1.79,1863,2087,12.05,-0.149,4.321,True,0.474,0.474
+81,sampled-origin,Dodger Stadium Los Angeles,10,8,8,0.47,2.619,5325,5325,0.0,0.0,0.0,False,0.07,0.07
+81,sampled-origin,Dodger Stadium Los Angeles,13,8,8,0.47,2.619,5325,5325,0.0,0.0,0.0,False,0.099,0.099
+81,sampled-origin,Dodger Stadium Los Angeles,16,8,8,0.47,2.619,5325,5325,0.0,0.0,0.0,False,0.129,0.129
+82,sampled-origin,Venice Beach Los Angeles,10,8,8,8.63,2.211,2677,2785,4.05,-0.057,1.59,True,0.0,0.0
+82,sampled-origin,Venice Beach Los Angeles,13,8,8,8.63,2.211,2677,2785,4.05,0.01,1.59,True,0.01,0.01
+82,sampled-origin,Venice Beach Los Angeles,16,8,8,8.63,2.211,2677,2785,4.05,0.057,1.59,True,0.057,0.057
+83,sampled-origin,Dodger Stadium Los Angeles,10,6,6,3.49,1.835,4811,6360,32.2,1.59,9.664,True,1.59,1.59
+83,sampled-origin,Dodger Stadium Los Angeles,13,6,6,3.49,1.835,4811,6360,32.2,1.961,9.664,True,1.961,1.961
+83,sampled-origin,Dodger Stadium Los Angeles,16,6,6,3.49,1.835,4811,6360,32.2,1.607,9.664,True,1.607,1.607
+84,sampled-origin,SoFi Stadium Inglewood,10,8,8,2.82,1.985,2561,2846,11.15,0.826,1.11,True,0.826,0.826
+84,sampled-origin,SoFi Stadium Inglewood,13,8,8,2.82,1.985,2561,3012,17.6,0.803,1.084,True,0.815,0.815
+84,sampled-origin,SoFi Stadium Inglewood,16,8,8,2.82,1.985,2561,3253,27.03,1.115,1.194,True,1.115,1.115
+85,sampled-origin,Dodger Stadium Los Angeles,10,5,5,1.08,1.121,2400,2400,0.0,0.0,0.0,False,0.0,0.0
+85,sampled-origin,Dodger Stadium Los Angeles,13,5,5,1.08,1.121,2400,2400,0.0,0.0,0.0,False,0.0,0.0
+85,sampled-origin,Dodger Stadium Los Angeles,16,5,5,1.08,1.121,2400,2400,0.0,0.0,0.0,False,0.0,0.0
+86,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,1.76,1.321,1737,1770,1.92,-0.132,0.977,True,0.063,0.063
+86,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,1.76,1.321,1737,1737,0.0,0.0,0.0,False,0.0,0.0
+86,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,1.76,1.321,1737,1737,0.0,0.0,0.0,False,0.031,0.031
+87,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,8,8,6.45,2.469,3164,3449,9.01,0.248,1.605,True,0.248,0.248
+87,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,8,8,6.45,2.469,3164,3449,9.01,0.164,1.605,True,0.164,0.164
+87,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,8,8,6.45,2.469,3164,3449,9.01,0.353,1.605,True,0.353,0.353
+88,sampled-origin,Galen Center Los Angeles,10,8,8,0.41,1.985,2699,2716,0.64,0.006,0.139,True,0.124,0.124
+88,sampled-origin,Galen Center Los Angeles,13,8,8,0.41,1.985,2699,2716,0.64,0.005,0.139,True,0.115,0.115
+88,sampled-origin,Galen Center Los Angeles,16,8,8,0.41,1.985,2699,2716,0.64,0.057,0.139,True,0.088,0.088
+89,sampled-origin,Exposition Park Los Angeles,10,8,8,5.76,2.886,4044,4462,10.32,0.116,1.341,True,0.215,0.215
+89,sampled-origin,Exposition Park Los Angeles,13,8,8,5.76,2.886,4044,4462,10.32,0.127,1.341,True,0.272,0.272
+89,sampled-origin,Exposition Park Los Angeles,16,8,8,5.76,2.886,4044,4462,10.32,0.13,1.341,True,0.259,0.259
+90,sampled-origin,Exposition Park Los Angeles,10,8,8,0.0,2.637,3491,3718,6.52,0.287,0.224,True,0.287,0.287
+90,sampled-origin,Exposition Park Los Angeles,13,8,8,0.0,2.637,3491,3718,6.52,0.086,0.224,True,0.093,0.093
+90,sampled-origin,Exposition Park Los Angeles,16,8,8,0.0,2.637,3491,3718,6.52,0.109,0.224,True,0.109,0.109
+91,sampled-origin,Rose Bowl Pasadena,10,8,8,28.1,2.542,3177,3236,1.83,0.344,5.269,True,0.344,0.344
+91,sampled-origin,Rose Bowl Pasadena,13,8,8,28.1,2.542,3177,3236,1.83,0.581,5.269,True,0.581,0.581
+91,sampled-origin,Rose Bowl Pasadena,16,8,8,28.1,2.542,3177,3236,1.83,0.68,5.269,True,0.827,0.827
+92,sampled-origin,Dodger Stadium Los Angeles,10,8,8,4.57,1.317,3096,3611,16.62,0.674,2.673,True,0.674,0.674
+92,sampled-origin,Dodger Stadium Los Angeles,13,8,8,4.57,1.317,3096,3611,16.62,0.638,2.673,True,0.638,0.638
+92,sampled-origin,Dodger Stadium Los Angeles,16,8,8,4.57,1.317,3096,3611,16.62,0.654,2.673,True,0.658,0.658
+93,sampled-origin,Dodger Stadium Los Angeles,10,7,7,8.1,2.135,4762,6582,38.21,1.343,7.623,True,1.343,1.343
+93,sampled-origin,Dodger Stadium Los Angeles,13,7,7,8.1,2.135,4762,6582,38.21,1.789,7.623,True,1.789,1.789
+93,sampled-origin,Dodger Stadium Los Angeles,16,7,7,8.1,2.135,4762,6582,38.21,1.366,7.623,True,1.366,1.366
+94,sampled-origin,Rose Bowl Pasadena,10,7,7,17.22,1.53,1927,4952,156.94,0.682,11.398,True,0.682,0.682
+94,sampled-origin,Rose Bowl Pasadena,13,7,7,17.22,1.53,1927,4952,156.94,1.889,11.398,True,1.9,1.9
+94,sampled-origin,Rose Bowl Pasadena,16,7,7,17.22,1.53,1927,4924,155.48,1.841,11.012,True,1.841,1.841
+95,sampled-origin,Los Angeles Convention Center,10,8,8,0.0,2.649,3116,3116,0.0,0.0,0.0,False,0.0,0.0
+95,sampled-origin,Los Angeles Convention Center,13,8,8,0.0,2.649,3116,3293,5.7,0.042,0.48,True,0.198,0.198
+95,sampled-origin,Los Angeles Convention Center,16,8,8,0.0,2.649,3116,3293,5.7,0.036,0.48,True,0.277,0.277
+96,sampled-origin,Exposition Park Los Angeles,10,8,8,3.41,2.585,3611,4150,14.94,0.369,1.159,True,0.369,0.369
+96,sampled-origin,Exposition Park Los Angeles,13,8,8,3.41,2.585,3611,4150,14.94,0.372,1.159,True,0.372,0.372
+96,sampled-origin,Exposition Park Los Angeles,16,8,8,3.41,2.585,3611,4150,14.94,0.356,1.159,True,0.356,0.356
+97,sampled-origin,Kia Forum Inglewood,10,8,8,1.39,2.503,3280,3280,0.0,0.0,0.0,False,0.0,0.0
+97,sampled-origin,Kia Forum Inglewood,13,8,8,1.39,2.503,3280,3418,4.22,0.35,-0.528,True,0.35,0.35
+97,sampled-origin,Kia Forum Inglewood,16,8,8,1.39,2.503,3280,3418,4.22,0.553,-0.528,True,0.553,0.553
+98,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,3.41,2.597,3609,3624,0.44,0.09,1.198,True,0.09,0.09
+98,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,3.41,2.597,3609,3624,0.44,0.026,1.198,True,0.026,0.026
+98,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,3.41,2.597,3609,3624,0.44,-0.047,1.198,True,0.0,0.0
+99,sampled-origin,Intuit Dome Inglewood,10,8,8,8.43,2.981,4076,4129,1.29,0.08,0.568,True,0.08,0.08
+99,sampled-origin,Intuit Dome Inglewood,13,8,8,8.43,2.981,4076,4129,1.29,0.096,0.568,True,0.096,0.096
+99,sampled-origin,Intuit Dome Inglewood,16,8,8,8.43,2.981,4076,4129,1.29,0.067,0.568,True,0.067,0.067
+100,sampled-origin,Rose Bowl Pasadena,10,8,8,6.94,1.394,2051,2232,8.83,0.009,4.242,True,0.119,0.119
+100,sampled-origin,Rose Bowl Pasadena,13,8,8,6.94,1.394,2051,2232,8.83,-0.131,4.242,True,0.174,0.174
+100,sampled-origin,Rose Bowl Pasadena,16,8,8,6.94,1.394,2051,2232,8.83,0.022,4.242,True,0.166,0.166
+101,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,8,8,6.22,1.745,2015,2561,27.13,0.283,1.589,True,0.291,0.291
+101,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,8,8,6.22,1.745,2015,2561,27.13,0.426,1.589,True,0.458,0.458
+101,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,8,8,6.22,1.745,2015,2561,27.13,1.038,1.589,True,1.078,1.078
+102,sampled-origin,Pauley Pavilion Los Angeles,10,8,8,16.29,1.674,1999,2469,23.51,0.736,3.012,True,0.736,0.736
+102,sampled-origin,Pauley Pavilion Los Angeles,13,8,8,16.29,1.674,1999,2469,23.51,0.437,3.012,True,0.469,0.469
+102,sampled-origin,Pauley Pavilion Los Angeles,16,8,8,16.29,1.674,1999,2469,23.51,0.456,3.012,True,0.456,0.456
+103,sampled-origin,Rose Bowl Pasadena,10,6,6,4.16,1.504,1780,1999,12.33,0.286,1.636,True,0.286,0.286
+103,sampled-origin,Rose Bowl Pasadena,13,6,6,4.16,1.504,1780,1999,12.33,0.726,1.636,True,0.726,0.726
+103,sampled-origin,Rose Bowl Pasadena,16,6,6,4.16,1.504,1780,1999,12.33,0.594,1.636,True,0.594,0.594
+104,sampled-origin,Rose Bowl Pasadena,10,5,5,34.65,1.68,2167,2921,34.82,0.476,8.136,True,0.943,0.943
+104,sampled-origin,Rose Bowl Pasadena,13,5,5,34.65,1.68,2167,2921,34.82,1.279,8.136,True,1.828,1.828
+104,sampled-origin,Rose Bowl Pasadena,16,5,5,34.65,1.68,2167,2921,34.82,1.37,8.136,True,1.449,1.449
+105,sampled-origin,Rose Bowl Pasadena,10,6,6,20.67,1.294,2223,2223,0.0,0.0,0.0,False,0.587,0.587
+105,sampled-origin,Rose Bowl Pasadena,13,6,6,20.67,1.294,2223,3183,43.18,0.527,-0.118,True,1.072,1.072
+105,sampled-origin,Rose Bowl Pasadena,16,6,6,20.67,1.294,2223,2223,0.0,0.0,0.0,False,0.595,0.595
+106,sampled-origin,Intuit Dome Inglewood,10,8,8,2.49,1.433,2197,2197,0.0,0.0,0.0,False,0.065,0.065
+106,sampled-origin,Intuit Dome Inglewood,13,8,8,2.49,1.433,2197,2197,0.0,0.0,0.0,False,0.0,0.0
+106,sampled-origin,Intuit Dome Inglewood,16,8,8,2.49,1.433,2197,2197,0.0,0.0,0.0,False,0.0,0.0
+107,sampled-origin,Drake Stadium UCLA Los Angeles,10,7,7,13.96,1.243,1317,2982,126.5,2.962,4.683,True,2.962,2.962
+107,sampled-origin,Drake Stadium UCLA Los Angeles,13,7,7,13.96,1.243,1317,2982,126.5,2.524,4.683,True,2.524,2.524
+107,sampled-origin,Drake Stadium UCLA Los Angeles,16,7,7,13.96,1.243,1317,2982,126.5,2.452,4.683,True,2.452,2.452
+108,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.0,2.92,3684,4149,12.64,0.122,0.34,True,0.377,0.377
+108,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.0,2.92,3684,5401,46.62,1.065,0.45,True,1.065,1.065
+108,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.0,2.92,3684,5401,46.62,1.214,0.45,True,1.214,1.214
+109,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,5,5,7.69,1.15,2190,2935,34.01,0.502,0.051,True,0.71,0.71
+109,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,5,5,7.69,1.15,2190,2935,34.01,0.331,0.051,True,0.353,0.353
+109,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,5,5,7.69,1.15,2190,2935,34.01,0.62,0.051,True,0.62,0.62
+110,sampled-origin,Exposition Park Los Angeles,10,8,8,4.55,2.845,3986,4500,12.87,0.188,1.005,True,0.249,0.249
+110,sampled-origin,Exposition Park Los Angeles,13,8,8,4.55,2.845,3986,4500,12.87,0.217,1.005,True,0.217,0.217
+110,sampled-origin,Exposition Park Los Angeles,16,8,8,4.55,2.845,3986,4169,4.58,0.216,0.585,True,0.216,0.216
+111,sampled-origin,Dodger Stadium Los Angeles,10,8,8,8.53,2.02,4734,5405,14.18,0.559,3.22,True,0.726,0.726
+111,sampled-origin,Dodger Stadium Los Angeles,13,8,8,8.53,2.02,4734,6374,34.67,1.021,2.46,True,1.021,1.021
+111,sampled-origin,Dodger Stadium Los Angeles,16,8,8,8.53,2.02,4734,5405,14.18,0.614,3.22,True,0.865,0.865
+112,sampled-origin,Rose Bowl Pasadena,10,7,7,3.18,2.984,3792,4848,27.85,0.772,0.287,True,0.772,0.772
+112,sampled-origin,Rose Bowl Pasadena,13,7,7,3.18,2.984,3792,6852,80.72,1.833,2.88,True,1.833,1.833
+112,sampled-origin,Rose Bowl Pasadena,16,7,7,3.18,2.984,3792,6852,80.72,2.088,2.88,True,2.088,2.088
+113,sampled-origin,Venice Beach Los Angeles,10,8,8,5.41,1.85,2478,2481,0.09,0.017,0.394,True,0.017,0.017
+113,sampled-origin,Venice Beach Los Angeles,13,8,8,5.41,1.85,2478,2481,0.09,0.007,0.394,True,0.056,0.056
+113,sampled-origin,Venice Beach Los Angeles,16,8,8,5.41,1.85,2478,2481,0.09,-0.002,0.394,True,0.084,0.084
+114,sampled-origin,Galen Center Los Angeles,10,8,8,0.88,1.96,2503,3080,23.04,0.268,0.667,True,0.294,0.294
+114,sampled-origin,Galen Center Los Angeles,13,8,8,0.88,1.96,2503,2572,2.76,0.039,0.206,True,0.143,0.143
+114,sampled-origin,Galen Center Los Angeles,16,8,8,0.88,1.96,2503,2572,2.76,0.027,0.206,True,0.228,0.228
+115,sampled-origin,Dodger Stadium Los Angeles,10,6,6,3.76,1.997,3478,3942,13.34,0.05,0.427,True,0.05,0.05
+115,sampled-origin,Dodger Stadium Los Angeles,13,6,6,3.76,1.997,3478,3478,0.0,0.0,0.0,False,0.0,0.0
+115,sampled-origin,Dodger Stadium Los Angeles,16,6,6,3.76,1.997,3478,3478,0.0,0.0,0.0,False,0.0,0.0
+116,sampled-origin,Venice Beach Los Angeles,10,8,8,0.0,2.859,4318,4318,0.0,0.0,0.0,False,0.064,0.064
+116,sampled-origin,Venice Beach Los Angeles,13,8,8,0.0,2.859,4318,4318,0.0,0.0,0.0,False,0.153,0.153
+116,sampled-origin,Venice Beach Los Angeles,16,8,8,0.0,2.859,4318,4318,0.0,0.0,0.0,False,0.153,0.153
+117,sampled-origin,Intuit Dome Inglewood,10,7,7,1.02,1.466,2124,2124,0.0,0.0,0.0,False,0.062,0.062
+117,sampled-origin,Intuit Dome Inglewood,13,7,7,1.02,1.466,2124,2124,0.0,0.0,0.0,False,0.023,0.023
+117,sampled-origin,Intuit Dome Inglewood,16,7,7,1.02,1.466,2124,2124,0.0,0.0,0.0,False,0.04,0.04
+118,sampled-origin,Rose Bowl Pasadena,10,6,6,13.02,2.562,3073,3073,0.0,0.0,0.0,False,0.428,0.428
+118,sampled-origin,Rose Bowl Pasadena,13,6,6,13.02,2.562,3073,3073,0.0,0.0,0.0,False,1.155,1.155
+118,sampled-origin,Rose Bowl Pasadena,16,6,6,13.02,2.562,3073,5232,70.27,1.246,-2.922,True,1.246,1.246
+119,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,8,8,1.73,2.336,3158,3918,24.08,0.26,2.282,True,0.26,0.26
+119,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,8,8,1.73,2.336,3158,3918,24.08,0.219,2.282,True,0.219,0.219
+119,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,8,8,1.73,2.336,3158,3918,24.08,0.4,2.282,True,0.4,0.4
+120,sampled-origin,BMO Stadium Los Angeles,10,8,8,2.33,2.742,3694,3732,1.05,0.014,-0.014,True,0.014,0.014
+120,sampled-origin,BMO Stadium Los Angeles,13,8,8,2.33,2.742,3694,3694,0.0,0.0,0.0,False,0.0,0.0
+120,sampled-origin,BMO Stadium Los Angeles,16,8,8,2.33,2.742,3694,3694,0.0,0.0,0.0,False,0.0,0.0
+121,sampled-origin,Los Angeles Convention Center,10,8,8,0.53,1.074,1269,1269,0.0,0.0,0.0,False,0.074,0.074
+121,sampled-origin,Los Angeles Convention Center,13,8,8,0.53,1.074,1269,1269,0.0,0.0,0.0,False,0.403,0.403
+121,sampled-origin,Los Angeles Convention Center,16,8,8,0.53,1.074,1269,1269,0.0,0.0,0.0,False,0.567,0.567
+122,sampled-origin,Riviera Country Club Pacific Palisades,10,7,7,11.37,2.062,3653,4338,18.76,-0.611,4.8,True,0.245,0.245
+122,sampled-origin,Riviera Country Club Pacific Palisades,13,7,7,11.37,2.062,3653,3963,8.5,-0.175,4.669,True,0.009,0.009
+122,sampled-origin,Riviera Country Club Pacific Palisades,16,7,7,11.37,2.062,3653,3963,8.5,0.26,4.669,True,0.272,0.272
+123,sampled-origin,Rose Bowl Pasadena,10,8,8,1.08,2.521,3362,3362,0.0,0.0,0.0,False,0.0,0.0
+123,sampled-origin,Rose Bowl Pasadena,13,8,8,1.08,2.521,3362,3621,7.68,0.031,0.982,True,0.031,0.031
+123,sampled-origin,Rose Bowl Pasadena,16,8,8,1.08,2.521,3362,3621,7.68,0.042,0.982,True,0.042,0.042
+124,sampled-origin,Galen Center Los Angeles,10,8,8,0.41,2.734,2919,3601,23.35,0.185,0.551,True,0.355,0.355
+124,sampled-origin,Galen Center Los Angeles,13,8,8,0.41,2.734,2919,2919,0.0,0.0,0.0,False,0.247,0.247
+124,sampled-origin,Galen Center Los Angeles,16,8,8,0.41,2.734,2919,2919,0.0,0.0,0.0,False,0.294,0.294
+125,sampled-origin,Venice Beach Los Angeles,10,6,6,6.43,1.283,1476,1648,11.65,0.39,2.216,True,0.39,0.39
+125,sampled-origin,Venice Beach Los Angeles,13,6,6,6.43,1.283,1476,1648,11.65,-0.13,2.216,True,0.0,0.0
+125,sampled-origin,Venice Beach Los Angeles,16,6,6,6.43,1.283,1476,1612,9.17,0.423,-0.167,True,0.423,0.423
+126,sampled-origin,Kia Forum Inglewood,10,4,4,7.37,1.519,2415,2416,0.05,0.076,0.642,True,0.282,0.282
+126,sampled-origin,Kia Forum Inglewood,13,4,4,7.37,1.519,2415,2416,0.05,0.087,0.642,True,0.71,0.71
+126,sampled-origin,Kia Forum Inglewood,16,4,4,7.37,1.519,2415,2416,0.05,0.208,0.642,True,0.898,0.898
+127,sampled-origin,BMO Stadium Los Angeles,10,6,6,1.47,0.859,1141,1168,2.33,0.363,0.395,True,0.363,0.363
+127,sampled-origin,BMO Stadium Los Angeles,13,6,6,1.47,0.859,1141,1168,2.33,0.091,0.395,True,0.091,0.091
+127,sampled-origin,BMO Stadium Los Angeles,16,6,6,1.47,0.859,1141,1168,2.33,0.094,0.395,True,0.094,0.094
+128,sampled-origin,BMO Stadium Los Angeles,10,7,7,1.06,2.34,3026,3026,0.0,0.0,0.0,False,0.109,0.109
+128,sampled-origin,BMO Stadium Los Angeles,13,7,7,1.06,2.34,3026,3026,0.0,0.0,0.0,False,0.0,0.0
+128,sampled-origin,BMO Stadium Los Angeles,16,7,7,1.06,2.34,3026,3026,0.0,0.0,0.0,False,0.009,0.009
+129,sampled-origin,BMO Stadium Los Angeles,10,8,8,0.22,2.852,3415,4375,28.12,0.454,1.207,True,0.489,0.489
+129,sampled-origin,BMO Stadium Los Angeles,13,8,8,0.22,2.852,3415,4375,28.12,0.228,1.207,True,0.303,0.303
+129,sampled-origin,BMO Stadium Los Angeles,16,8,8,0.22,2.852,3415,4375,28.12,0.226,1.207,True,0.281,0.281
+130,sampled-origin,Crypto.com Arena Los Angeles,10,8,8,0.0,1.91,2210,2307,4.41,0.13,0.511,True,0.173,0.173
+130,sampled-origin,Crypto.com Arena Los Angeles,13,8,8,0.0,1.91,2210,2659,20.36,0.55,0.0,True,0.55,0.55
+130,sampled-origin,Crypto.com Arena Los Angeles,16,8,8,0.0,1.91,2210,2307,4.41,0.559,0.511,True,0.635,0.635
+131,sampled-origin,Intuit Dome Inglewood,10,8,8,3.59,2.2,3120,3127,0.23,0.053,0.203,True,0.086,0.086
+131,sampled-origin,Intuit Dome Inglewood,13,8,8,3.59,2.2,3120,3127,0.23,0.064,0.203,True,0.064,0.064
+131,sampled-origin,Intuit Dome Inglewood,16,8,8,3.59,2.2,3120,3127,0.23,0.098,0.203,True,0.109,0.109
+132,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,10,8,8,3.12,2.898,3900,3900,0.0,0.0,0.0,False,0.0,0.0
+132,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,13,8,8,3.12,2.898,3900,3900,0.0,0.0,0.0,False,0.055,0.055
+132,sampled-origin,Sepulveda Basin Recreation Area Los Angeles,16,8,8,3.12,2.898,3900,3900,0.0,0.0,0.0,False,0.151,0.151
+133,sampled-origin,BMO Stadium Los Angeles,10,8,8,0.45,2.708,3346,3346,0.0,0.0,0.0,False,0.13,0.13
+133,sampled-origin,BMO Stadium Los Angeles,13,8,8,0.45,2.708,3346,3346,0.0,0.0,0.0,False,0.021,0.021
+133,sampled-origin,BMO Stadium Los Angeles,16,8,8,0.45,2.708,3346,3346,0.0,0.0,0.0,False,0.0,0.0

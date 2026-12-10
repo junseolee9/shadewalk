@@ -179,4 +179,8 @@ def load(cfg: Config):
     if not p.exists():
         raise FileNotFoundError(f"No trained model at {p}. Run: python -m scripts.train")
     b = joblib.load(p)
+    if "SHADEWALK_N_JOBS" in os.environ:  # a saved forest keeps its training-time n_jobs
+        for est in [b["model"], *(s for _, s in getattr(b["model"], "steps", []))]:
+            if hasattr(est, "n_jobs"):
+                est.n_jobs = N_JOBS
     return b["model"], b.get("features", FEATURES), b.get("target", "lst")

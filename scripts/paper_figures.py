@@ -139,7 +139,7 @@ def fig_multiobjective(tables, out):
                edgecolors="white", label="recommended", zorder=4)
     a0.axhline(0, color=INK2, lw=0.6)
     a0.axvline(30, color=INK2, ls=":", lw=0.9)
-    a0.text(32, 4.0, "old 1.3× cap", fontsize=6.5, color=INK2, va="top",
+    a0.text(32, 4.0, "1.3× cap", fontsize=6.5, color=INK2, va="top",
             bbox=dict(fc="white", ec="none", pad=0.6))
     a0.set_xlim(-4, xmax)
     a0.set_ylim(-3.4, 4.1)
@@ -218,7 +218,7 @@ def fig_coolest(tables, out, ref_cap=1.3):
         env = np.maximum.accumulate(g["cooling_c"].clip(lower=0).to_numpy())
         ax[0].step(100 * (g["detour"] - 1), env, where="post", color=BLUE, lw=0.5, alpha=0.35)
     ax[0].axvline(100 * (ref_cap - 1), color=INK2, ls=":", lw=0.9)
-    ax[0].text(100 * (ref_cap - 1) + 4, 3.9, "old 1.3× cap", fontsize=6.5, color=INK2, va="top")
+    ax[0].text(100 * (ref_cap - 1) + 4, 3.9, "1.3× cap", fontsize=6.5, color=INK2, va="top")
     ax[0].set_xlim(0, 250)
     ax[0].set_ylim(0, 4)
     ax[0].set(xlabel="detour over shortest path (%)", ylabel="observed cooling (°C)")
@@ -253,15 +253,14 @@ def fig_coolest(tables, out, ref_cap=1.3):
 
 # --- Figure 4: Olympic venues ----------------------------------------------------------
 def fig_venues(tables, out):
-    # the run the paper reports still applied the old filters (detour cap, 1 °C minimum)
-    v = pd.read_csv(tables / "venue_summary_filtered.csv")
-    ev = pd.read_csv(tables / "venue_routes_filtered.csv")
-    log.info("  venue heat vs reachable cooling: r = %.2f",
-             v["obs_dlst_c"].corr(v["eligible_available"]))
+    # 20-feature model, default weights, no filters (python -m scripts.venues --model v2)
+    v = pd.read_csv(tables / "venue_summary_v2.csv")
+    ev = pd.read_csv(tables / "venue_routes_v2.csv")
+    log.info("  venue heat vs recommended cooling: r = %.2f", v["obs_dlst_c"].corr(v["cooling"]))
     fig, ax = plt.subplots(1, 2, figsize=(TEXT_W, 2.5), gridspec_kw=dict(width_ratios=[1.25, 1]))
 
-    y = v["eligible_available"]
-    sc = ax[0].scatter(v["obs_dlst_c"], y, s=14 + 500 * v["changed"], c=v["canopy"], cmap=SEQ,
+    y = v["cooling"]
+    sc = ax[0].scatter(v["obs_dlst_c"], y, s=36, c=v["canopy"], cmap=SEQ,
                        vmin=0, edgecolors=INK2, linewidths=0.5, zorder=3)
     cb = fig.colorbar(sc, ax=ax[0], fraction=0.05, pad=0.02)
     cb.outline.set_visible(False)
@@ -275,32 +274,34 @@ def fig_venues(tables, out):
     offs = {"Sepulveda Basin": (0, -11, "center"), "Rose Bowl": (0, 7, "center"),
             "Dodger Stadium": (-7, -2, "right"), "Pauley Pavilion": (8, -2, "left"),
             "Drake Stadium (UCLA)": (7, 0, "left"), "Riviera CC": (0, 7, "center"),
-            "Santa Monica Beach": (6, -10, "left")}
+            "Santa Monica Beach": (0, 7, "center")}
     for _, row in v.iterrows():
         name = short.get(row["venue"])
         if name:
             dx, dy, ha = offs[name]
-            ax[0].annotate(name, (row["obs_dlst_c"], row["eligible_available"]), xytext=(dx, dy),
+            ax[0].annotate(name, (row["obs_dlst_c"], row["cooling"]), xytext=(dx, dy),
                            textcoords="offset points", fontsize=6.5, ha=ha, color=INK)
     ax[0].axvline(0, color=INK2, lw=0.7, ls=":")
     ax[0].set_xlabel("observed venue anomaly, June–July (°C)")
-    ax[0].set_ylabel("cooling reachable within cap (°C)")
-    ax[0].set_ylim(0, y.max() * 1.25)
+    ax[0].set_ylabel("cooling of recommended route (°C)")
+    ax[0].set_ylim(min(0, y.min()) - 0.05, y.max() * 1.2)
+    ax[0].axhline(0, color=INK2, lw=0.7)
     ax[0].set_xlim(-10, 7.5)
-    ax[0].set_title("(a) venue heat vs reachable cooling")
+    ax[0].set_title("(a) venue heat vs cooling")
 
-    b = ev.groupby(pd.cut(ev["mean_canopy_100m"], [0, 3, 6, 12, 25, 100]), observed=True).agg(
+    b = ev.groupby(pd.cut(ev["mean_canopy_100m"], [0, 3, 6, 12, 25, 100], include_lowest=True),
+                   observed=True).agg(
         n=("pair", "size"), avail=("best_available_drop_c", "mean"),
-        elig=("best_eligible_drop_c", "mean"), changed=("changed", "mean"))
+        elig=("mean_drop_c", "mean"), changed=("changed", "mean"))
     x = np.arange(len(b))
-    ax[1].bar(x - 0.19, b["avail"], width=0.36, color=BLUE, label="any detour")
-    ax[1].bar(x + 0.19, b["elig"], width=0.36, color=ORANGE, label="within the 1.3× cap")
+    ax[1].bar(x - 0.19, b["avail"], width=0.36, color=BLUE, label="coolest candidate")
+    ax[1].bar(x + 0.19, b["elig"], width=0.36, color=ORANGE, label="recommended route")
     for i, (ch, h) in enumerate(zip(b["changed"], np.maximum(b["avail"], b["elig"]))):
         ax[1].text(i, h + 0.03, f"{100 * ch:.0f}%", ha="center", va="bottom", fontsize=7, color=INK)
-    ax[1].set_xticks(x, [f"{iv.left:g}–{iv.right:g}\n(n={n})" for iv, n in zip(b.index, b["n"])])
+    ax[1].set_xticks(x, [f"{max(iv.left, 0):g}–{iv.right:g}\n(n={n})" for iv, n in zip(b.index, b["n"])])
     ax[1].set_ylim(0, float(np.maximum(b["avail"], b["elig"]).max()) * 1.3)
     ax[1].set_xlabel("canopy at the trip's origin (%)")
-    ax[1].set_ylabel("available cooling (°C)")
+    ax[1].set_ylabel("cooling vs shortest (°C)")
     ax[1].set_title("(b) cooling by origin canopy")
     ax[1].legend(loc="upper left")
     ax[1].grid(axis="x", visible=False)

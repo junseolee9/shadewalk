@@ -408,7 +408,18 @@ def main():
     sc = scoring_settings(cfg, args.filtered)
     sfx = ("_filtered" if args.filtered else "") + ("_v2" if args.model == "v2" else "")
     rows, ranked, failed = [], [], 0
-    for _, p in pairs.iterrows():
+    # progress is saved every few trips so a crash or reboot resumes instead of restarting
+    partial = tables / f".venue_partial{sfx}.pkl"
+    done = set()
+    if partial.exists():
+        rows, ranked, failed = pd.read_pickle(partial)
+        done = {r["pair"] for r in rows}
+        log.info("resuming: %d trips already scored", len(done))
+    for i, (_, p) in enumerate(pairs.iterrows()):
+        if int(p["pair"]) in done:
+            continue
+        if i % 3 == 0:
+            pd.to_pickle((rows, ranked, failed), partial)
         try:
             routes = cached_candidates(router, p, cache, args.sleep, args.offline)
         except QuotaExceeded as e:
@@ -449,6 +460,7 @@ def main():
         if len(rows) % 90 == 0:
             log.info("  %d trip-hours scored", len(rows))
     lc.close()
+    pd.to_pickle((rows, ranked, failed), partial)
 
     ev = pd.DataFrame(rows)
     ev.to_csv(tables / f"venue_routes{sfx}.csv", index=False)
@@ -467,6 +479,7 @@ def main():
     by_venue.to_csv(tables / f"venue_summary{sfx}.csv", index=False)
     log.info("\n%s", by_venue.sort_values("obs_dlst_c", ascending=False).to_string(index=False))
     log.info("\n%d trips unroutable; tables -> %s", failed, tables)
+    partial.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

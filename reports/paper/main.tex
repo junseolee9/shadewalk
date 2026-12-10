@@ -62,8 +62,8 @@ over temperature, canopy and distance. Judged on observed satellite temperature 
 model never saw, its route choice captures \SI{57}{\percent} of the available cooling for
 \SI{1}{\percent} extra walking, and a search of the whole street network finds far more
 cooling than the few alternatives a routing service offers. At the LA28 Olympic venues the
-hottest sites have almost no cooler approach, which points to shade infrastructure rather
-than routing.
+hottest sites offer only a few tenths of a degree of cooler approach, which points to shade
+infrastructure rather than routing.
 \end{abstract}
 
 %====================================================================
@@ -350,8 +350,8 @@ weights $(w_h, w_s, w_d) = (0.4, 0.3, 0.3)$. Each scale is fixed near the 90th p
 of the largest difference among a trip's candidates ($H = \SI{1.26}{\celsius}$,
 $S = \num{4.64}$ canopy points, $D = 1.03$), so each weight is one exchange rate shared by
 every trip: at the defaults a detour is worth taking if it cools by more than
-\SI{0.09}{\celsius} per \SI{10}{\percent} of extra length. An earlier version also applied a
-$1.3\times$ detour cap and a \SI{1}{\celsius} minimum cooling; both are now off.
+\SI{0.09}{\celsius} per \SI{10}{\percent} of extra length. We apply no hard filters such as a
+detour cap or a minimum cooling: the weights alone decide the trade-off.
 
 \paragraph{The coolest route the network allows.} To measure what the sample misses, we also
 search the walkable OpenStreetMap graph, downloaded through Overpass \citep{overpass}, with
@@ -370,7 +370,7 @@ Figure~\ref{fig:multiobjective} shows what the weighted score is choosing betwee
 choice is genuinely multi-objective but not wide open: \textbf{2.91 of 4.53 candidates per
 trip are Pareto-optimal} over temperature, distance and canopy. The cooling lives in the long
 candidates: of the \num{49} predicted to be at least \SI{1}{\celsius} cooler than the shortest
-route, \num{37} are more than \SI{30}{\percent} longer, exactly where the old cap cut. And with
+route, \num{37} are more than \SI{30}{\percent} longer, exactly what a $1.3\times$ detour cap would cut. And with
 every candidate eligible, the coolest is also the shortest in only \SI{15.4}{\percent} of
 trips (\SI{38.3}{\percent} under the cap), so the weights have a real decision to make.
 
@@ -380,7 +380,7 @@ trips (\SI{38.3}{\percent} under the cap), so the weights have a real decision t
 \caption{The routing decision without the weights, on the sampled routing-service candidates.
 (a) Every candidate as predicted cooling against detour; Pareto-optimal candidates over
 (temperature, distance, canopy) are dark blue, the default-weight choice is a star, and the
-dotted line marks where the old $1.3\times$ cap would have cut (not applied). (b) Parallel
+dotted line marks a $1.3\times$ detour cap, for reference (not applied). (b) Parallel
 coordinates for 60 sampled trips, each axis normalised within its own candidate set; the
 recommendation is orange. (c) One trip where the recommendation moved, on the four criteria.}
 \label{fig:multiobjective}
@@ -395,8 +395,8 @@ pair--hours} (trip-bootstrap intervals \SIrange{56}{77}{\percent} and
 \SI{0.33}{\celsius} and \SI{0.59}{\celsius} for a detour of \SI{20.7}{\percent} and
 \SI{24.6}{\percent}. The weights span the whole range: a distance-led weighting (0.2/0.2/0.6)
 reroutes \SI{38.3}{\percent} of pair--hours at a \SI{7.1}{\percent} mean detour, heat-only
-\SI{81.1}{\percent} at \SI{46.3}{\percent}; the old filters are what held the earlier rate at
-\SI{2.8}{\percent}. Two cautions apply. The cooling is in the \emph{mean}: the hottest point
+\SI{81.1}{\percent} at \SI{46.3}{\percent}; adding a $1.3\times$ detour cap and a \SI{1}{\celsius} minimum cooling
+would cut the rate to \SI{2.8}{\percent}. Two cautions apply. The cooling is in the \emph{mean}: the hottest point
 on the chosen route is only \SI{0.01}{\celsius} cooler on average. And a longer walk spends
 more time outside: judged by a heat dose (length times absolute temperature), only
 \SI{2.5}{\percent} of stratified reroutes lower it.
@@ -428,8 +428,8 @@ none        & 1.28 & 2.90 & 83.5 & 60.8 & $2.18\times$ & 39.5 \\
 \centering
 \includegraphics[width=\textwidth]{coolest_routes.png}
 \caption{The full spread on observed temperature. (a) For each trip, the most cooling
-available at or below each detour, up to the coolest route found; the dotted line is the old
-$1.3\times$ cap, for reference only. (b) The best sampled routing-service candidate against
+available at or below each detour, up to the coolest route found; the dotted line is a
+$1.3\times$ detour cap, for reference only. (b) The best sampled routing-service candidate against
 the coolest route found, no limit; points below the diagonal are cooling the sample missed.
 (c) Fixed-scale weighting: as the heat weight rises, the share of trips rerouted and the mean
 detour both grow.}
@@ -497,27 +497,31 @@ Model route warmer than shortest & 15/79 & 15/79 & 8/79 & 8/79 \\
 \label{sec:venues}
 As a concrete, policy-relevant set of destinations we take the LA28 competition sites inside
 our coverage, \textbf{17 venues}. Their observed June--July anomalies, sampled within
-\SI{350}{\metre} of each venue with no model involved, span \SI{13.8}{\celsius}, almost entirely
-because of land cover. The hottest are Sepulveda Basin ($+$\SI{5.2}{\celsius}), the Rose Bowl and
+\SI{350}{\metre} of each venue with no model involved, span \SI{13.1}{\celsius}, almost entirely
+because of land cover. The hottest are Sepulveda Basin ($+$\SI{5.1}{\celsius}), the Rose Bowl and
 Dodger Stadium, all ringed by parking; the coolest are the Riviera golf course
-(\SI{-8.6}{\celsius}), the UCLA campus and two beaches. We routed \num{134} trips to the venues
-at three hours each with up to eight candidates (this run still used the old filters).
-Reachable cooling is \emph{uncorrelated} with how hot the venue is ($r = -0.03$;
-Figure~\ref{fig:venues}a). What predicts it is canopy at the origin ($r = 0.32$): trips
-starting with over \SI{25}{\percent} canopy average \SI{0.69}{\celsius} reachable, while the
-\SIrange{0}{3}{\percent} bin, 171 of 402 trip--hours, averages \SI{0.15}{\celsius} and never
-reroutes (Figure~\ref{fig:venues}b). At the three hottest venues a router has almost nothing
-to offer. Those are sites for shade infrastructure such as street trees and shade sails;
-routing helps where canopy exists but is unevenly distributed.
+(\SI{-8.1}{\celsius}), the UCLA campus and two beaches. We routed \num{134} trips to the venues
+at three hours each with up to eight candidates, using the same model, weights and scoring as
+Section~\ref{sec:routes}. The router moves \SI{79.9}{\percent} of the 402 trip--hours, for a
+mean cooling of \SI{0.38}{\celsius} at a \SI{16.8}{\percent} mean detour, but how much it
+cools is \emph{unrelated} to how hot the venue is ($r = -0.09$; Figure~\ref{fig:venues}a).
+What predicts it is canopy at the origin ($r = 0.32$): trips starting with over
+\SI{12}{\percent} canopy are cooled by about \SI{1.0}{\celsius}, while the
+\SIrange{0}{3}{\percent} bin, 222 of 402 trip--hours, gains \SI{0.25}{\celsius} even though
+\SI{73}{\percent} of it is rerouted (Figure~\ref{fig:venues}b). The largest gains, about
+\SI{1}{\celsius} at Drake Stadium and Pauley Pavilion, are on the leafy UCLA campus, which is
+already among the coolest sites; at Sepulveda Basin and Dodger Stadium a router finds only
+\SIrange{0.3}{0.5}{\celsius}. The hottest venues are sites for shade infrastructure such as
+street trees and shade sails; routing helps where canopy exists but is unevenly distributed.
 
 \begin{figure}[tbp]
 \centering
 \includegraphics[width=\textwidth]{venues.png}
-\caption{Olympic venues (the run with the old detour cap and minimum-cooling rule). (a)
-Observed venue heat against the cooling reachable within the cap; bubble size is the share
-of trip--hours rerouted and colour the mean canopy along the trips. Only Pauley Pavilion
-reroutes. (b) Cooling available with any detour and within the cap, by canopy at the trip's
-origin; labels give the share of trip--hours rerouted.}
+\caption{Olympic venues, routed with the default weights and no filters. (a) Observed venue
+heat against the mean cooling of the recommended route over each venue's trip--hours; colour
+is the mean canopy along the trips. (b) Cooling of the coolest candidate and of the
+recommended route, by canopy at the trip's origin; labels give the share of trip--hours
+rerouted.}
 \label{fig:venues}
 \end{figure}
 
@@ -537,15 +541,15 @@ was available, for about \SI{1}{\percent} extra walking. Third, where the router
 more than the model's errors: searching the whole street network on the model's heat
 recovers most of the cooling an observed-heat search finds (Table~\ref{tab:modelsearch}),
 far more than choosing among a routing service's few alternatives. At the Olympic venues,
-the hottest sites offer almost no cooler approach, so they call for shade infrastructure
-rather than routing.
+the hottest sites offer only a few tenths of a degree of cooler approach, so they call for
+shade infrastructure rather than routing.
 
 \paragraph{Limitations.}
 A \SI{70}{\metre} pixel cannot see the shaded side of a street, and the satellite measures
 ground temperature, not what a walker feels. Our 18 dates have one overpass each, so date,
 hour and weather cannot be separated. The router lowers the \emph{mean} temperature of a
 walk, but because reroutes are longer they usually raise total heat exposure
-(Section~\ref{sec:routes}). The venue run still used the old detour cap and minimum-cooling rule.
+(Section~\ref{sec:routes}).
 
 \paragraph{Extensions.}
 A per-point shadow cost from building heights and the sun's position, used directly as a
