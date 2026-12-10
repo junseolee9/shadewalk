@@ -34,9 +34,8 @@ def subsample(df, n, seed):
     if len(df) <= n:
         return df
     per = max(1, n // df["granule"].nunique())
-    return (df.groupby("granule", group_keys=False)
-              .apply(lambda g: g.sample(min(len(g), per), random_state=seed))
-              .reset_index(drop=True))
+    return pd.concat([g.sample(min(len(g), per), random_state=seed)
+                      for _, g in df.groupby("granule")]).reset_index(drop=True)
 
 
 # ---------------------------------------------------------------- 1. leave-one-date-out
